@@ -65,7 +65,7 @@ export class SeedService implements OnApplicationBootstrap {
       boleta: {
         ruc: '20123456789',
         razonSocial: 'PIZZERÍA GABRIEL S.A.C.',
-        direccion: 'Av. Principal 123, Miraflores, Lima',
+        direccion: 'Urb. Las Casuarinas II Etapa Mz Q Lt 12, Nuevo Chimbote',
         telefono: '01-234-5678',
         email: 'contacto@pizzeriagabriel.pe',
         serie: 'B001',
@@ -75,7 +75,7 @@ export class SeedService implements OnApplicationBootstrap {
       factura: {
         ruc: '20123456789',
         razonSocial: 'PIZZERÍA GABRIEL S.A.C.',
-        direccion: 'Av. Principal 123, Miraflores, Lima',
+        direccion: 'Urb. Las Casuarinas II Etapa Mz Q Lt 12, Nuevo Chimbote',
         telefono: '01-234-5678',
         email: 'contacto@pizzeriagabriel.pe',
         serie: 'F001',
@@ -101,6 +101,12 @@ export class SeedService implements OnApplicationBootstrap {
     }
   }
 
+  /**
+   * Menú real de Pizzería Gabriel (carta oficial).
+   * Las pizzas se venden en 4 tamaños con precio fijo por tamaño dentro
+   * de cada categoría (Clásicas / Especiales / VIP); el resto son platos
+   * de precio único.
+   */
   private async seedMenu() {
     const count = await this.categorias.count();
     if (count > 0) return;
@@ -108,10 +114,9 @@ export class SeedService implements OnApplicationBootstrap {
     const cats: Array<[string, string]> = [
       ['Pizzas Clásicas', '🍕'],
       ['Pizzas Especiales', '⭐'],
-      ['Pastas', '🍝'],
-      ['Bebidas', '🥤'],
-      ['Postres', '🍰'],
-      ['Entradas', '🥗'],
+      ['Pizzas VIP', '👑'],
+      ['Exclusivas', '🍽️'],
+      ['Extra Grandes', '🧀'],
     ];
     const catIds: Record<string, string> = {};
     let orden = 0;
@@ -121,39 +126,92 @@ export class SeedService implements OnApplicationBootstrap {
       await this.categorias.save({ id, nombre, icon, orden: orden++ });
     }
 
-    const prods: Array<[string, string, number]> = [
-      ['Pizza Margherita Personal', 'Pizzas Clásicas', 18],
-      ['Pizza Margherita Familiar', 'Pizzas Clásicas', 32],
-      ['Pizza Napolitana Personal', 'Pizzas Clásicas', 20],
-      ['Pizza Napolitana Familiar', 'Pizzas Clásicas', 36],
-      ['Pizza Mozzarella Personal', 'Pizzas Clásicas', 19],
-      ['Pizza Cuatro Quesos Personal', 'Pizzas Especiales', 25],
-      ['Pizza Cuatro Quesos Familiar', 'Pizzas Especiales', 45],
-      ['Pizza Hawaiana Personal', 'Pizzas Especiales', 22],
-      ['Pizza Hawaiana Familiar', 'Pizzas Especiales', 40],
-      ['Pizza BBQ Chicken Personal', 'Pizzas Especiales', 27],
-      ['Pizza BBQ Chicken Familiar', 'Pizzas Especiales', 48],
-      ['Pizza Pepperoni Personal', 'Pizzas Especiales', 24],
-      ['Pizza Pepperoni Familiar', 'Pizzas Especiales', 42],
-      ['Pasta Fettuccini Alfredo', 'Pastas', 22],
-      ['Pasta Fettuccini Bolognesa', 'Pastas', 22],
-      ['Pasta Penne Arrabbiata', 'Pastas', 20],
-      ['Pasta Carbonara', 'Pastas', 24],
-      ['Gaseosa Personal', 'Bebidas', 4],
-      ['Gaseosa 1.5L', 'Bebidas', 8],
-      ['Agua Mineral', 'Bebidas', 3],
-      ['Jugo Natural', 'Bebidas', 7],
-      ['Cerveza', 'Bebidas', 7],
-      ['Tiramisú', 'Postres', 12],
-      ['Brownie con Helado', 'Postres', 10],
-      ['Panna Cotta', 'Postres', 10],
-      ['Pan al Ajo (6 piezas)', 'Entradas', 8],
-      ['Ensalada César', 'Entradas', 15],
-      ['Alitas BBQ (8 piezas)', 'Entradas', 20],
+    type Tamanios = [personal: number, pequena: number, mediana: number, grande: number];
+
+    // Pizzas Clásicas: Personal 8.50 / Pequeña 30 / Mediana 40 / Grande 50
+    const clasicas: string[] = [
+      'Margarita',
+      'Tocino con Chorizo',
+      'Americana',
+      'Salame',
+      'Hawaina',
+      'Tropical',
+      'Pepperoni',
     ];
+    const precioClasicas: Tamanios = [8.5, 30, 40, 50];
+
+    // Pizzas Especiales: Personal 9 / Pequeña 32 / Mediana 42 / Grande 52
+    const especiales: string[] = [
+      'Bolognesa',
+      'Milanesa',
+      'Alemana',
+      'Caribeña',
+      'Continental',
+      'Queen',
+      'Mozarella',
+      'Pollo',
+      'Carne',
+    ];
+    const precioEspeciales: Tamanios = [9, 32, 42, 52];
+
+    // Pizzas VIP: mismos precios que Especiales
+    const vip: string[] = [
+      "D' Gabriel",
+      'Criolla',
+      'Mexicana',
+      'Mediterránea',
+      'Brócoli',
+      'Vegetariana',
+      'Champiñones',
+      'Atún',
+      'Lomito',
+    ];
+    const precioVip: Tamanios = [9, 32, 42, 52];
+
+    const tamanioNombre = ['Personal', 'Pequeña', 'Mediana', 'Grande'];
+
+    const prods: Array<[string, string, number]> = [];
+
+    const agregarPizzas = (nombres: string[], categoria: string, precios: Tamanios) => {
+      for (const nombre of nombres) {
+        tamanioNombre.forEach((tamanio, i) => {
+          prods.push([`Pizza ${nombre} ${tamanio}`, categoria, precios[i]]);
+        });
+      }
+    };
+
+    agregarPizzas(clasicas, 'Pizzas Clásicas', precioClasicas);
+    agregarPizzas(especiales, 'Pizzas Especiales', precioEspeciales);
+    agregarPizzas(vip, 'Pizzas VIP', precioVip);
+
+    // Exclusivas: precio único
+    prods.push(
+      ['Lasagña Bolognesa', 'Exclusivas', 22],
+      ['Chicken Roll', 'Exclusivas', 12],
+      ['Pizza Gallega', 'Exclusivas', 12],
+      ['Beef Roll', 'Exclusivas', 12],
+      ['Quesadilla', 'Exclusivas', 8],
+      ['Pan al Ajo Clásico', 'Exclusivas', 5],
+      ['Pan al Ajo Especial', 'Exclusivas', 6],
+    );
+
+    // Extra Grandes: doble queso + gaseosa + pan al ajo, precio único S/55
+    const extraGrandes: string[] = [
+      'Ginebra',
+      'Italiana',
+      'Gabrielazo',
+      'Cuatro Estaciones',
+      'Cuatro Quesos',
+      'Mitad por Mitad',
+      'Cuarteta',
+    ];
+    for (const nombre of extraGrandes) {
+      prods.push([nombre, 'Extra Grandes', 55]);
+    }
+
     for (const [nombre, catNombre, precio] of prods) {
       await this.productos.save({ id: uuid(), nombre, precio, categoryId: catIds[catNombre] });
     }
-    this.logger.log('🍕 Menú de demostración sembrado (6 categorías, 28 productos)');
+    this.logger.log(`🍕 Carta oficial de Pizzería Gabriel sembrada (${cats.length} categorías, ${prods.length} productos)`);
   }
 }
