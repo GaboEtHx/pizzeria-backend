@@ -1,0 +1,14 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { Venta } from './venta.entity';
+import { VentasService } from './ventas.service';
+import { VentasController } from './ventas.controller';
+import { RealtimeModule } from '../realtime/realtime.module';
+import { ConfigModule as PizzeriaConfigModule } from '../config/config.module';
+
+@Module({
+  imports: [TypeOrmModule.forFeature([Venta]), RealtimeModule, PizzeriaConfigModule],
+  controllers: [VentasController],
+  providers: [VentasService],
+})
+export class VentasModule {}
