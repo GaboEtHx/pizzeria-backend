@@ -9,10 +9,7 @@
 
 USE pizzeria_gabriel;
 
--- Usuarios (contraseñas: admin/1234, cajero/0000, jefe/5678)
-INSERT INTO usuarios (id, nombre, username, password, rol, activo, createdAt, updatedAt) VALUES ("de1338b3-01ec-49a6-a044-cb5983c52605", "Administrador", "admin", "$2a$10$ov5iJ649xA96ujOfVFMyE.31pUEv7tZNNO49vJee6IGYWmR9.YZfm", "admin", 1, "2026-11-23 22:32:46", "2026-11-23 22:32:46");
-INSERT INTO usuarios (id, nombre, username, password, rol, activo, createdAt, updatedAt) VALUES ("99815334-5fdb-4543-9059-4ed60eaf184d", "Cajero Principal", "cajero", "$2a$10$31gKwurL4vY8acnBJb5Ffetc9BDsZQPIpzLVD.FQT2hoRf8xYZVeK", "cajero", 1, "2026-11-23 22:32:46", "2026-11-23 22:32:46");
-INSERT INTO usuarios (id, nombre, username, password, rol, activo, createdAt, updatedAt) VALUES ("9fcabae7-8c27-4e5b-a046-7dd3a8980a01", "Jefe de Local", "jefe", "$2a$10$hZQtH88.7VrkTRO8K2OxeeyHkMVcK4ItJUhIbNzkVLwCrNrBpxvke", "jefe", 1, "2026-11-23 22:32:46", "2026-11-23 22:32:46");
+-- Usuarios: no se incluyen. El backend crea al administrador con ADMIN_PASSWORD_INICIAL.
 
 -- Categorías
 INSERT INTO categorias (id, nombre, icon, orden, createdAt) VALUES ("ed3f2040-68a5-4648-a20c-866d3219ac77", "Pizzas Clásicas", "🍕", 0, "2026-11-23 22:32:46");
@@ -54,10 +51,9 @@ INSERT INTO productos (id, nombre, precio, category_id, createdAt, updatedAt) VA
 
 -- Configuración general
 INSERT INTO configuracion (clave, valor, updatedAt) VALUES
-("auth", "{\"adminPin\":\"1234\",\"cajeroPin\":\"0000\",\"jefePin\":\"5678\"}", "2026-11-23 22:32:46"),
 ("boleta", "{\"ruc\":\"20123456789\",\"razonSocial\":\"PIZZERÍA GABRIEL S.A.C.\",\"direccion\":\"Av. Principal 123, Miraflores, Lima\",\"telefono\":\"01-234-5678\",\"email\":\"contacto@pizzeriagabriel.pe\",\"serie\":\"B001\",\"correlativo\":1,\"leyenda\":\"Gracias por su preferencia. ¡Vuelva pronto!\"}", "2026-11-23 22:32:46"),
 ("factura", "{\"ruc\":\"20123456789\",\"razonSocial\":\"PIZZERÍA GABRIEL S.A.C.\",\"direccion\":\"Av. Principal 123, Miraflores, Lima\",\"telefono\":\"01-234-5678\",\"email\":\"contacto@pizzeriagabriel.pe\",\"serie\":\"F001\",\"correlativo\":1,\"leyenda\":\"Gracias por su preferencia.\"}", "2026-11-23 22:32:46"),
-("sistema", "{\"pdfFolder\":\"\",\"autoPrint\":false,\"printerName\":\"\",\"currency\":\"S/\",\"igv\":18,\"apisToken\":\"\"}", "2026-11-23 22:32:46");
+("sistema", "{\"pdfFolder\":\"\",\"autoPrint\":false,\"printerName\":\"\",\"currency\":\"S/\",\"igv\":18}", "2026-11-23 22:32:46");
 
 INSERT INTO api_tokens (id, proveedor, nombre, token, activo, createdAt) VALUES
 ("apisperu_principal", "apisperu", "ApisPerú Principal", "", 1, "2026-11-23 22:32:46");

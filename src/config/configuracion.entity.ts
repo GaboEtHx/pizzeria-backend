@@ -1,6 +1,6 @@
 import { Column, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
-/** Tabla clave-valor: 'auth' (pines legacy), 'boleta', 'factura', 'sistema'. */
+/** Tabla clave-valor: 'boleta', 'factura', 'sistema'. */
 @Entity('configuracion')
 export class Configuracion {
   @PrimaryColumn('varchar', { length: 50 })

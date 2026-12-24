@@ -21,29 +21,26 @@ manteniendo el mismo modelo de datos y las mismas reglas de negocio.
 
 # 2. Configura la conexión
 cp .env.example .env
-# edita .env si tu usuario/password/host de MySQL son distintos
+# completa JWT_SECRET, ADMIN_PASSWORD_INICIAL y los datos de MySQL
 
 # 3. Instala y arranca
 npm install
 npm run start:dev
 ```
 
-La API queda en `http://localhost:3000/api`. Las tablas se crean solas
-(`synchronize: true`) y al iniciar por primera vez se siembra automáticamente
-(ver `src/database/seed.service.ts`):
+La API queda en `http://localhost:3000/api`. Las tablas se crean con
+migraciones (`src/database/migrations`). La primera vez se siembran la carta, la
+configuración por defecto y el usuario `admin` con la clave de
+`ADMIN_PASSWORD_INICIAL`; los demás usuarios se crean desde el panel.
 
-| Rol | Usuario | Contraseña |
-|-----|---------|------------|
-| 👑 Admin | `admin` | `1234` |
-| 👔 Jefe | `jefe` | `5678` |
-| 🧑‍💼 Cajero | `cajero` | `0000` |
+> 🔒 Antes de publicar, lee `SEGURIDAD.md` en la raíz del proyecto.
 
-> Cámbialas desde el panel de **Usuarios** una vez dentro.
+### Cambiar las tablas
+`synchronize` está desactivado a propósito porque puede borrar datos. Para agregar o
+cambiar una columna: edita la entidad, crea una migración nueva y agrégala al final
+de `src/database/migrations/index.ts`.
 
-También se siembran 6 categorías y 28 productos de demostración, y la
-configuración por defecto de boleta/factura/sistema.
-
-> 🗃️ `seed.sql` (en esta misma carpeta) tiene estos mismos datos en SQL puro,
+> 🗃️ `seed.sql` (en esta misma carpeta) tiene una carta de demostración en SQL puro (sin usuarios),
 > por si alguna vez quieres repoblar la base a mano. **No hace falta ejecutarlo**
 > en un arranque normal: el backend ya siembra solo la primera vez.
 
@@ -66,18 +63,18 @@ src/
 ## Endpoints principales
 
 Todos bajo el prefijo `/api`. Requieren header `Authorization: Bearer <token>`
-salvo `POST /auth/login`.
+salvo `POST /auth/login` y `GET /carta`.
 
 - `POST /auth/login` → `{ token, role, nombre, username }`
 - `GET/POST/PUT/DELETE /usuarios` (solo admin)
 - `GET /categorias`, `GET /productos` (cualquier rol) · `POST/PUT/DELETE` (solo admin)
-- `GET/POST /ventas` (cualquier rol) · `DELETE /ventas/:id` (jefe/admin)
+- `GET/POST /ventas` (cualquier rol) · `GET /ventas/anuladas` y `POST /ventas/:id/anular` (jefe/admin)
 - `GET/POST/PUT/DELETE /gastos`
 - `GET /carta` (pública, sin sesión: categorías y precios para la página web)
 - `GET /jornadas` (historial) · `GET /jornadas/:fecha` (totales del día)
 - `POST /jornadas/:fecha/cerrar` (cualquier rol) · `POST /jornadas/:fecha/reabrir` (jefe/admin)
-- `GET/PUT /config/:tipo` (`boleta` | `factura` | `sistema`) y `GET/PUT /config/auth`
-- `GET/PUT /tokens-api`
+- `GET/PUT /config/:tipo` (`boleta` | `factura` | `sistema`)
+- `GET/PUT /tokens-api` (solo admin; nunca devuelve el token)
 - `GET /proxy/dni/:numero`, `GET /proxy/ruc/:numero`
 
 ## Pendiente / fuera de alcance de esta primera versión

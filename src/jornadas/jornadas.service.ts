@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { And, LessThan, MoreThanOrEqual, Repository } from 'typeorm';
+import { And, IsNull, LessThan, MoreThanOrEqual, Repository } from 'typeorm';
 import { Jornada } from './jornada.entity';
 import { Venta } from '../ventas/venta.entity';
 import { Gasto } from '../gastos/gasto.entity';
@@ -30,7 +30,7 @@ export class JornadasService {
   /** Suma ventas y gastos de un día de Perú. Los pagos mixtos se reparten por método. */
   async resumen(fecha: string) {
     const { desde, hasta } = rangoDiaLima(fecha);
-    const ventas = await this.ventas.find({ where: { createdAt: And(MoreThanOrEqual(desde), LessThan(hasta)) } });
+    const ventas = await this.ventas.find({ where: { createdAt: And(MoreThanOrEqual(desde), LessThan(hasta)), anuladaAt: IsNull() } });
     const gastos = await this.gastos.find({ where: { fecha } });
 
     const porMetodo: Record<string, number> = {};

@@ -6,7 +6,6 @@ export class CreateGastoDto {
   @IsOptional() @IsString() cantidad?: string;
   @IsNumber() @Min(0) monto: number;
   @IsOptional() @IsString() hora?: string;
-  @IsOptional() @IsString() registradoPor?: string;
 }
 
 export class UpdateGastoDto {

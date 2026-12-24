@@ -21,10 +21,12 @@ import { ConfigModule as PizzeriaConfigModule } from './config/config.module';
 import { ProxyModule } from './proxy/proxy.module';
 import { RealtimeModule } from './realtime/realtime.module';
 import { DatabaseModule } from './database/database.module';
+import { MIGRACIONES } from './database/migrations';
+import { seguridadMysql, validarEnv } from './common/env';
 
 @Module({
   imports: [
-    NestConfigModule.forRoot({ isGlobal: true }),
+    NestConfigModule.forRoot({ isGlobal: true, validate: validarEnv }),
     TypeOrmModule.forRootAsync({
       imports: [NestConfigModule],
       inject: [NestConfigService],
@@ -36,8 +38,13 @@ import { DatabaseModule } from './database/database.module';
         password: config.get<string>('DB_PASSWORD', ''),
         database: config.get<string>('DB_DATABASE', 'pizzeria_gabriel'),
         entities: [Usuario, Categoria, Producto, Venta, Gasto, Jornada, Configuracion, ApiToken, ClienteCache],
-        synchronize: true, // Crea/actualiza tablas automáticamente (ideal para esta escala de proyecto)
+        // Las tablas solo cambian con migraciones revisadas (src/database/migrations).
+        // No volver a activar synchronize: puede borrar columnas con datos.
+        synchronize: false,
+        migrations: MIGRACIONES,
+        migrationsRun: true,
         charset: 'utf8mb4_unicode_ci',
+        ...seguridadMysql(config.get<string>('DB_HOST', 'localhost')),
       }),
     }),
     AuthModule,

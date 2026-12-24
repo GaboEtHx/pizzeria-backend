@@ -2,16 +2,16 @@ import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { origenesPermitidos } from './common/env';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, { cors: true });
+  const app = await NestFactory.create(AppModule);
   const config = app.get(ConfigService);
 
-  app.enableCors({
-    origin: config.get('CORS_ORIGIN', 'http://localhost:5173'),
-    credentials: true,
-  });
+  app.use(helmet());
+  app.enableCors({ origin: origenesPermitidos() });
 
   app.useGlobalPipes(
     new ValidationPipe({

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { v4 as uuid } from 'uuid';
+import { randomUUID as uuid } from 'crypto';
 import { Categoria } from './categoria.entity';
 import { Producto } from './producto.entity';
 import { CreateCategoriaDto, CreateProductoDto, UpdateCategoriaDto, UpdateProductoDto } from './dto/catalogo.dto';

@@ -1,11 +1,20 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { v4 as uuid } from 'uuid';
+import { randomUUID as uuid } from 'crypto';
 import { Configuracion } from './configuracion.entity';
 import { ApiToken, ClienteCache } from './api-token.entity';
 
-const TIPOS_VALIDOS = ['boleta', 'factura', 'sistema'];
+const COMPROBANTE = ['ruc', 'razonSocial', 'direccion', 'telefono', 'email', 'serie', 'correlativo', 'leyenda'];
+/** Únicos datos que se guardan y se devuelven de cada tipo. No agregar secretos: los lee cualquier rol. */
+const CAMPOS: Record<string, string[]> = {
+  boleta: COMPROBANTE,
+  factura: COMPROBANTE,
+  sistema: ['pdfFolder', 'autoPrint', 'printerName', 'currency', 'igv'],
+};
+
+const soloCampos = (clave: string, valor: Record<string, any>) =>
+  Object.fromEntries(CAMPOS[clave].filter((k) => valor?.[k] !== undefined).map((k) => [k, valor[k]]));
 
 @Injectable()
 export class ConfigService {
@@ -15,14 +24,19 @@ export class ConfigService {
     @InjectRepository(ClienteCache) private cacheRepo: Repository<ClienteCache>,
   ) {}
 
-  // ── Configuración clave-valor (auth/boleta/factura/sistema) ──
-  async get(clave: string) {
+  // ── Configuración clave-valor (boleta/factura/sistema) ──
+  async get(clave: string): Promise<Record<string, any>> {
+    if (!CAMPOS[clave]) throw new NotFoundException();
     const row = await this.cfgRepo.findOne({ where: { clave } });
-    return row?.valor || {};
+    return soloCampos(clave, row?.valor);
   }
 
-  async set(clave: string, valor: Record<string, any>) {
-    if (clave !== 'auth' && !TIPOS_VALIDOS.includes(clave)) throw new NotFoundException();
+  async set(clave: string, datos: Record<string, any>) {
+    if (!CAMPOS[clave]) throw new NotFoundException();
+    const valor = soloCampos(clave, datos);
+    if (clave === 'sistema' && !(Number(valor.igv) >= 0 && Number(valor.igv) < 100)) {
+      throw new BadRequestException('El IGV debe estar entre 0 y 99');
+    }
     await this.cfgRepo.manager.transaction(async (trx) => {
       if (clave === 'boleta' || clave === 'factura') {
         // Si se vendió mientras el admin editaba, no retroceder la numeración de la misma serie
@@ -59,34 +73,29 @@ export class ConfigService {
     return `${serie}-${String(n).padStart(6, '0')}`;
   }
 
-  // ── Tokens de API (DNI/RUC) ──
-  allTokens() {
-    return this.tokenRepo.find({ order: { createdAt: 'ASC' } });
+  // ── Token de ApisPerú (DNI/RUC). Nunca sale del servidor. ──
+  async tokenApisPeru(): Promise<string> {
+    const row = await this.tokenRepo.findOne({ where: { proveedor: 'apisperu', activo: true }, order: { createdAt: 'ASC' } });
+    return row?.token || process.env.APISPERU_TOKEN || '';
   }
 
-  async saveAllTokens(tokens: Array<Partial<ApiToken>>) {
-    await this.tokenRepo.clear();
-    const entities = tokens.map((t) =>
-      this.tokenRepo.create({
-        id: t.id || uuid(),
-        proveedor: t.proveedor || 'apisperu',
-        nombre: t.nombre || '',
-        token: t.token || '',
-        activo: t.activo ?? true,
-      }),
-    );
-    await this.tokenRepo.save(entities);
+  async guardarTokenApisPeru(token: string) {
+    const row = await this.tokenRepo.findOne({ where: { proveedor: 'apisperu' }, order: { createdAt: 'ASC' } });
+    await this.tokenRepo.save({
+      ...(row || { id: uuid(), proveedor: 'apisperu', nombre: 'ApisPerú Principal' }),
+      token: token.trim(),
+      activo: true,
+    });
     return { ok: true };
   }
 
-  // ── Caché de clientes (DNI/RUC consultados) ──
+  // ── Clientes ya consultados, para no gastar consultas repetidas ──
   async getCliente(docKey: string) {
     const row = await this.cacheRepo.findOne({ where: { docKey } });
-    return row?.datos || {};
+    return row?.datos || null;
   }
 
   async setCliente(docKey: string, datos: Record<string, any>) {
     await this.cacheRepo.save({ docKey, datos, updatedAt: new Date() });
-    return { ok: true };
   }
 }

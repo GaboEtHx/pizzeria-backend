@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { v4 as uuid } from 'uuid';
+import { randomUUID as uuid } from 'crypto';
 import { Gasto } from './gasto.entity';
 import { CreateGastoDto, UpdateGastoDto } from './dto/gasto.dto';
 import { JornadasService } from '../jornadas/jornadas.service';
@@ -20,7 +20,7 @@ export class GastosService {
     return this.repo.find({ order: { createdAt: 'ASC' } });
   }
 
-  async add(dto: CreateGastoDto, registradoPorDefault: string) {
+  async add(dto: CreateGastoDto, registradoPor: string) {
     const fecha = dto.fecha || fechaLima();
     if (!esFechaValida(fecha)) throw new BadRequestException('Fecha inválida');
     await this.jornadas.exigirAbierta(fecha);
@@ -31,7 +31,7 @@ export class GastosService {
       cantidad: dto.cantidad,
       monto: dto.monto,
       hora: dto.hora || horaLima(),
-      registradoPor: dto.registradoPor || registradoPorDefault,
+      registradoPor,
     });
     await this.repo.save(gasto);
     this.realtime.broadcast('nuevo_gasto', { id: gasto.id });

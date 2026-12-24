@@ -11,7 +11,7 @@ No necesitas saber nada técnico de más: sigue los pasos en orden.
 
 | Programa | Para qué sirve | Ya lo tienes? |
 |---|---|---|
-| **Node.js** (v18 o superior) | Correr el backend y el frontend | Revisa con `node -v` en una terminal |
+| **Node.js** (v20.19 o superior) | Correr el backend y el frontend | Revisa con `node -v` en una terminal |
 | **MySQL** (Server 8.0) | La base de datos | ❌ Pendiente (lo instalamos abajo) |
 | **MySQL Workbench** (opcional) | Ver tus tablas con una interfaz gráfica | Opcional, viene con el instalador |
 
@@ -65,13 +65,13 @@ para la pizzería, en vez de usar `root` directamente — más seguro):
 
 ```sql
 CREATE DATABASE pizzeria_gabriel CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'pizzeria'@'localhost' IDENTIFIED BY 'pizzeria123';
-GRANT ALL PRIVILEGES ON pizzeria_gabriel.* TO 'pizzeria'@'localhost';
+CREATE USER 'pizzeria'@'localhost' IDENTIFIED BY 'ESCRIBE_AQUI_TU_CLAVE';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES ON pizzeria_gabriel.* TO 'pizzeria'@'localhost';
 FLUSH PRIVILEGES;
 EXIT;
 ```
 
-> 🔑 Puedes cambiar `'pizzeria123'` por la contraseña que prefieras — solo
+> 🔑 Cambia `ESCRIBE_AQUI_TU_CLAVE` por una contraseña larga y propia, y
 > recuerda ponerla igual en el archivo `.env` del paso 4.
 
 Con esto la base de datos queda **vacía pero creada**. Las tablas las crea
@@ -106,15 +106,24 @@ cd backend
 copy .env.example .env
 ```
 
-Abre el nuevo archivo `.env` con el Bloc de notas y revisa que coincida con
-lo que creaste en el paso 2:
+Abre el nuevo archivo `.env` con el Bloc de notas y completa lo que está vacío.
+La contraseña de MySQL es la que creaste en el paso 2:
 
 ```ini
 DB_HOST=localhost
 DB_PORT=3306
 DB_USERNAME=pizzeria
-DB_PASSWORD=pizzeria123
+DB_PASSWORD=la-clave-del-paso-2
 DB_DATABASE=pizzeria_gabriel
+
+JWT_SECRET=pega-aqui-el-secreto-generado
+ADMIN_PASSWORD_INICIAL=una-clave-de-10-o-mas-caracteres
+```
+
+Para generar `JWT_SECRET`, corre esto y pega el resultado:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 ```
 
 Si usaste otro usuario/contraseña en el paso 2, cámbialos aquí para que
@@ -133,8 +142,8 @@ npm run start:dev
 La primera vez que arranca vas a ver en la consola líneas como:
 
 ```
-[SeedService] 👤 Usuarios por defecto creados (admin/1234, cajero/0000, jefe/5678)
-[SeedService] 🍕 Menú de demostración sembrado (6 categorías, 28 productos)
+[SeedService] 👤 Usuario "admin" creado. Ya puedes borrar ADMIN_PASSWORD_INICIAL
+[SeedService] 🍕 Carta oficial de Pizzería Gabriel sembrada (5 categorías, 114 productos)
 [SeedService] ✅ Base de datos lista (seed verificado)
 🌐 Escuchando en  → http://localhost:3000/api
 ```
@@ -142,8 +151,7 @@ La primera vez que arranca vas a ver en la consola líneas como:
 Esto significa que:
 - Se conectó a MySQL correctamente.
 - Creó automáticamente todas las tablas necesarias.
-- Sembró los **datos semilla**: 3 usuarios, 6 categorías y 28 productos de
-  demostración, y la configuración por defecto de boleta/factura/sistema.
+- Sembró los **datos semilla**: el administrador, la carta oficial y la configuración por defecto de boleta/factura/sistema.
 
 > ⚠️ Esta siembra automática **solo ocurre una vez** (si las tablas ya tienen
 > datos, no vuelve a insertar nada). Si alguna vez quieres "resetear todo",
@@ -153,9 +161,9 @@ Esto significa que:
 
 | Rol | Usuario | Contraseña |
 |---|---|---|
-| 👑 Administrador | `admin` | `1234` |
-| 👔 Jefe | `jefe` | `5678` |
-| 🧑‍💼 Cajero | `cajero` | `0000` |
+| 👑 Administrador | `admin` | La que pusiste en `ADMIN_PASSWORD_INICIAL` |
+
+Los demás usuarios (jefe, cajeros) créalos tú en el panel **Usuarios**.
 
 Déjalo corriendo esta ventana de terminal — el backend debe quedar abierto
 mientras usas el sistema.
@@ -196,15 +204,14 @@ VITE ready
 ```
 
 Abre esa dirección en tu navegador (**http://localhost:5173**) e inicia
-sesión con cualquiera de los usuarios de la tabla de arriba.
+sesión con `admin` y la clave que elegiste.
 
 ---
 
 ## 7. Verificar que todo quedó conectado
 
-1. Entra con `admin` / `1234`.
-2. Ve a **Categorías y Productos**: deberías ver las 6 categorías y 28
-   productos de demostración.
+1. Entra con `admin` y tu clave, y crea un usuario cajero.
+2. Ve a **Categorías y Productos**: deberías ver la carta oficial.
 3. Haz una venta de prueba desde el panel de **Cajero**.
 4. Entra a MySQL Workbench (o `mysql -u pizzeria -p pizzeria_gabriel`) y
    corre `SELECT * FROM ventas;` — debería aparecer la venta que acabas de
@@ -228,8 +235,7 @@ Y vuelve a arrancar el backend (`npm run start:dev`): va a recrear las
 tablas y sembrar los datos automáticamente, igual que la primera vez.
 
 Si en cambio solo quieres reinsertar los datos semilla **sin perder la
-estructura de tablas** (por ejemplo, borraste usuarios o productos sin
-querer), usa el archivo `backend/seed.sql` incluido:
+estructura de tablas** (por ejemplo, borraste productos sin querer), usa el archivo `backend/seed.sql` incluido:
 
 ```powershell
 mysql -u root -p pizzeria_gabriel < seed.sql
@@ -241,6 +247,12 @@ mysql -u root -p pizzeria_gabriel < seed.sql
 ---
 
 ## Solución de problemas comunes
+
+**"JWT_SECRET falta, es muy corto o es un valor de ejemplo"**
+→ Completa `JWT_SECRET` en `backend/.env` (paso 4).
+
+**"Base de datos nueva: define ADMIN_PASSWORD_INICIAL"**
+→ Completa `ADMIN_PASSWORD_INICIAL` en `backend/.env` (paso 4).
 
 **"Error: connect ECONNREFUSED 127.0.0.1:3306"**
 → MySQL no está corriendo. En Windows, abre "Servicios" (busca `services.msc`

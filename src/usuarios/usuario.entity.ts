@@ -21,6 +21,10 @@ export class Usuario {
   @Column('boolean', { default: true })
   activo: boolean;
 
+  /** Sube al cambiar la clave o desactivar al usuario; invalida las sesiones abiertas. */
+  @Column('int', { name: 'sesion_version', default: 0 })
+  sesionVersion: number;
+
   @CreateDateColumn({ type: 'datetime' })
   createdAt: Date;
 

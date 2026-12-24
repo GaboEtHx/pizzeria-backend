@@ -19,7 +19,7 @@ export class GastosController {
 
   @Post()
   add(@Body() dto: CreateGastoDto, @CurrentUser() user: JwtPayloadUser) {
-    return this.gastos.add(dto, user.nombre);
+    return this.gastos.add(dto, user.username);
   }
 
   @Put(':id')

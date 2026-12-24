@@ -2,12 +2,13 @@ import { Injectable, OnApplicationBootstrap, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
-import { v4 as uuid } from 'uuid';
+import { randomUUID as uuid } from 'crypto';
 import { Usuario } from '../usuarios/usuario.entity';
 import { Categoria } from '../catalogo/categoria.entity';
 import { Producto } from '../catalogo/producto.entity';
 import { Configuracion } from '../config/configuracion.entity';
 import { ApiToken } from '../config/api-token.entity';
+import { CLAVE_MIN } from '../usuarios/dto/usuario.dto';
 import { Rol } from '../common/enums/rol.enum';
 
 /**
@@ -33,35 +34,38 @@ export class SeedService implements OnApplicationBootstrap {
     this.logger.log('✅ Base de datos lista (seed verificado)');
   }
 
+  /** En una base vacía crea solo al administrador; los demás se crean desde el panel. */
   private async seedUsuarios() {
-    const count = await this.usuarios.count();
-    if (count > 0) return;
-    const now = new Date();
-    const defaults: Array<[string, string, string, Rol]> = [
-      ['Administrador', 'admin', '1234', Rol.ADMIN],
-      ['Cajero Principal', 'cajero', '0000', Rol.CAJERO],
-      ['Jefe de Local', 'jefe', '5678', Rol.JEFE],
-    ];
-    for (const [nombre, username, password, rol] of defaults) {
-      await this.usuarios.save(
-        this.usuarios.create({
-          id: uuid(),
-          nombre,
-          username,
-          password: await bcrypt.hash(password, 10),
-          rol,
-          activo: true,
-          createdAt: now,
-          updatedAt: now,
-        }),
-      );
+    if ((await this.usuarios.count()) > 0) return this.avisarClavesDeFabrica();
+
+    const password = process.env.ADMIN_PASSWORD_INICIAL || '';
+    if (password.length < CLAVE_MIN) {
+      throw new Error(`Base de datos nueva: define ADMIN_PASSWORD_INICIAL (mínimo ${CLAVE_MIN} caracteres) para crear al usuario "admin"`);
     }
-    this.logger.log('👤 Usuarios por defecto creados (admin/1234, cajero/0000, jefe/5678)');
+    await this.usuarios.save({
+      id: uuid(),
+      nombre: 'Administrador',
+      username: 'admin',
+      password: await bcrypt.hash(password, 12),
+      rol: Rol.ADMIN,
+      activo: true,
+    });
+    this.logger.log('👤 Usuario "admin" creado. Ya puedes borrar ADMIN_PASSWORD_INICIAL');
+  }
+
+  /** Las claves con las que se instalaba antes el sistema son públicas. */
+  private async avisarClavesDeFabrica() {
+    for (const u of await this.usuarios.find({ where: { activo: true } })) {
+      for (const clave of ['1234', '0000', '5678']) {
+        if (await bcrypt.compare(clave, u.password)) {
+          this.logger.warn(`⚠️ El usuario "${u.username}" sigue con una contraseña de fábrica. Cámbiala ya en Usuarios`);
+        }
+      }
+    }
   }
 
   private async seedConfig() {
     const defaults: Record<string, Record<string, any>> = {
-      auth: { adminPin: '1234', cajeroPin: '0000', jefePin: '5678' },
       boleta: {
         ruc: '20123456789',
         razonSocial: 'PIZZERÍA GABRIEL S.A.C.',
@@ -82,7 +86,7 @@ export class SeedService implements OnApplicationBootstrap {
         correlativo: 1,
         leyenda: 'Gracias por su preferencia.',
       },
-      sistema: { pdfFolder: '', autoPrint: false, printerName: '', currency: 'S/', igv: 18, apisToken: '' },
+      sistema: { pdfFolder: '', autoPrint: false, printerName: '', currency: 'S/', igv: 18 },
     };
     for (const [clave, valor] of Object.entries(defaults)) {
       const exists = await this.config.findOne({ where: { clave } });

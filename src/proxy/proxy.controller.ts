@@ -2,59 +2,77 @@ import {
   BadRequestException,
   Controller,
   Get,
-  HttpException,
+  Logger,
+  NotFoundException,
   Param,
-  Query,
   ServiceUnavailableException,
   UseGuards,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { ConfigService } from '../config/config.service';
 
 const APIS_PERU_BASE = 'https://dniruc.apisperu.com/api/v1';
 
 /**
- * Proxy para la consulta de DNI/RUC vía ApisPerú (equivalente a /proxy/dni y
- * /proxy/ruc del servidor Python original). El frontend nunca llama directo
- * a ApisPerú para no exponer el token en el navegador.
+ * Consulta de DNI/RUC en ApisPerú. El token lo pone el servidor: el navegador
+ * manda solo el número y recibe solo el nombre.
  */
 @Controller('proxy')
 @UseGuards(JwtAuthGuard)
 export class ProxyController {
+  private readonly logger = new Logger(ProxyController.name);
+
+  constructor(private cfg: ConfigService) {}
+
   @Get('health')
   health() {
     return { status: 'ok', service: 'Sistema Pizzeria API (NestJS)' };
   }
 
   @Get('dni/:numero')
-  dni(@Param('numero') numero: string, @Query('token') token: string) {
-    return this.consultar('dni', numero, token);
+  async dni(@Param('numero') numero: string) {
+    if (!/^\d{8}$/.test(numero)) throw new BadRequestException('DNI debe tener 8 dígitos');
+    return this.buscar('dni', numero, 'nombre', (r) =>
+      [r?.nombres, r?.apellidoPaterno, r?.apellidoMaterno].filter(Boolean).join(' '),
+    );
   }
 
   @Get('ruc/:numero')
-  ruc(@Param('numero') numero: string, @Query('token') token: string) {
-    return this.consultar('ruc', numero, token);
+  async ruc(@Param('numero') numero: string) {
+    if (!/^\d{11}$/.test(numero)) throw new BadRequestException('RUC debe tener 11 dígitos');
+    return this.buscar('ruc', numero, 'razonSocial', (r) => r?.razonSocial);
   }
 
-  private async consultar(tipo: 'dni' | 'ruc', numero: string, token: string) {
-    if (!token) throw new BadRequestException('Token requerido');
-    if (tipo === 'dni' && numero.length !== 8) throw new BadRequestException('DNI debe tener 8 dígitos');
-    if (tipo === 'ruc' && numero.length !== 11) throw new BadRequestException('RUC debe tener 11 dígitos');
+  private async buscar(tipo: 'dni' | 'ruc', numero: string, campo: string, extraer: (r: any) => string) {
+    const clave = `${tipo}-${numero}`;
+    const guardado = await this.cfg.getCliente(clave);
+    if (guardado?.[campo]) return { [campo]: guardado[campo] };
 
-    const url = `${APIS_PERU_BASE}/${tipo}/${numero}?token=${encodeURIComponent(token)}`;
+    const valor = extraer(await this.consultar(tipo, numero));
+    if (!valor) throw new NotFoundException(`No se encontró el ${tipo.toUpperCase()}`);
+    await this.cfg.setCliente(clave, { [campo]: valor });
+    return { [campo]: valor };
+  }
+
+  private async consultar(tipo: 'dni' | 'ruc', numero: string) {
+    const token = await this.cfg.tokenApisPeru();
+    if (!token) throw new ServiceUnavailableException('Falta el token de ApisPerú. El administrador lo pone en Configuración');
+
+    let res: Response;
     try {
-      const res = await fetch(url, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'User-Agent': 'SistemaPizzeria/3.0-NestJS',
-          Accept: 'application/json',
-        },
+      res = await fetch(`${APIS_PERU_BASE}/${tipo}/${numero}?token=${encodeURIComponent(token)}`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        signal: AbortSignal.timeout(10_000),
       });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new HttpException(body, res.status);
-      return body;
-    } catch (e) {
-      if (e instanceof HttpException) throw e;
-      throw new ServiceUnavailableException(`Sin conexión a ApisPerú: ${e.message}`);
+    } catch {
+      throw new ServiceUnavailableException('Sin conexión con ApisPerú');
     }
+    if (res.ok) return res.json().catch(() => null);
+    if (res.status === 404 || res.status === 422) return null;
+    // No se reenvía el 401 de ApisPerú: el frontend creería que venció la sesión del cajero
+    this.logger.warn(`ApisPerú respondió ${res.status}`);
+    throw new ServiceUnavailableException(
+      res.status === 401 || res.status === 403 ? 'ApisPerú rechazó el token. Revísalo en Configuración' : 'ApisPerú no está disponible',
+    );
   }
 }

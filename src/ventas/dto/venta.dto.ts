@@ -1,23 +1,25 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsBoolean,
   IsIn,
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
+  Max,
+  MaxLength,
   Min,
+  MinLength,
   ValidateNested,
 } from 'class-validator';
 
+/** Solo qué y cuánto: el nombre y el precio los pone el servidor desde la carta. */
 class VentaItemDto {
-  @IsString() productId: string;
-  @IsString() producto: string;
-  @IsNumber() @Min(0) precio: number;
-  @IsOptional() @IsString() categoryId?: string;
-  @IsOptional() @IsString() categoria?: string;
-  @IsNumber() @Min(1) cantidad: number;
+  @IsString() @MaxLength(36) productId: string;
+  @IsInt() @Min(1) @Max(999) cantidad: number;
 }
 
 class PagoVentaDto {
@@ -26,8 +28,6 @@ class PagoVentaDto {
 }
 
 export class CreateVentaDto {
-  @IsOptional() @IsString() numeroComprobante?: string;
-
   @IsIn(['boleta', 'factura'])
   tipoComprobante: 'boleta' | 'factura';
 
@@ -42,23 +42,31 @@ export class CreateVentaDto {
   pagos?: PagoVentaDto[];
 
   @IsOptional() @IsBoolean() delivery?: boolean;
-  @IsOptional() @IsString() deliveryDireccion?: string;
-  @IsOptional() @IsString() deliveryReferencia?: string;
-  @IsOptional() @IsString() deliveryContacto?: string;
-  @IsOptional() @IsString() deliveryNombre?: string;
+  @IsOptional() @IsString() @MaxLength(300) deliveryDireccion?: string;
+  @IsOptional() @IsString() @MaxLength(300) deliveryReferencia?: string;
+  @IsOptional() @IsString() @MaxLength(100) deliveryContacto?: string;
+  @IsOptional() @IsString() @MaxLength(200) deliveryNombre?: string;
 
-  @IsOptional() @IsString() clienteDocumento?: string;
-  @IsOptional() @IsString() clienteNombre?: string;
-  @IsOptional() @IsString() clienteRazonSocial?: string;
-
-  @IsOptional() @IsString() cajero?: string;
+  @IsOptional() @IsString() @MaxLength(20) clienteDocumento?: string;
+  @IsOptional() @IsString() @MaxLength(200) clienteNombre?: string;
+  @IsOptional() @IsString() @MaxLength(200) clienteRazonSocial?: string;
 
   @IsArray()
   @ArrayMinSize(1)
+  @ArrayMaxSize(200)
   @ValidateNested({ each: true })
   @Type(() => VentaItemDto)
   items: VentaItemDto[];
 
+  /** Lo que vio el cajero. Si no coincide con la carta actual, la venta se rechaza. */
   @IsNumber() @Min(0)
   total: number;
+}
+
+export class AnularVentaDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MinLength(3, { message: 'Escribe el motivo de la anulación' })
+  @MaxLength(200)
+  motivo: string;
 }
