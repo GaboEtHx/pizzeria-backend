@@ -47,6 +47,15 @@ export class CatalogoService {
     return { ok: true };
   }
 
+  /** Carta para la página web: solo lo que un cliente debe ver, sin fechas internas. */
+  async cartaPublica() {
+    const [categorias, productos] = await Promise.all([this.allCategorias(), this.allProductos()]);
+    return {
+      categorias: categorias.map(({ id, nombre, icon, orden }) => ({ id, nombre, icon, orden })),
+      productos: productos.map(({ id, nombre, precio, categoryId }) => ({ id, nombre, precio, categoryId })),
+    };
+  }
+
   allProductos() {
     return this.productos.find({ order: { createdAt: 'ASC' } });
   }

@@ -73,6 +73,7 @@ salvo `POST /auth/login`.
 - `GET /categorias`, `GET /productos` (cualquier rol) · `POST/PUT/DELETE` (solo admin)
 - `GET/POST /ventas` (cualquier rol) · `DELETE /ventas/:id` (jefe/admin)
 - `GET/POST/PUT/DELETE /gastos`
+- `GET /carta` (pública, sin sesión: categorías y precios para la página web)
 - `GET /jornadas` (historial) · `GET /jornadas/:fecha` (totales del día)
 - `POST /jornadas/:fecha/cerrar` (cualquier rol) · `POST /jornadas/:fecha/reabrir` (jefe/admin)
 - `GET/PUT /config/:tipo` (`boleta` | `factura` | `sistema`) y `GET/PUT /config/auth`
