@@ -9,6 +9,11 @@ export interface VentaItem {
   cantidad: number;
 }
 
+export interface PagoVenta {
+  metodo: string;
+  monto: number;
+}
+
 @Entity('ventas')
 export class Venta {
   @PrimaryColumn('varchar', { length: 36 })
@@ -56,8 +61,16 @@ export class Venta {
   @Column('simple-json', { name: 'items_json' })
   items: VentaItem[];
 
+  /** Desglose cuando metodoPago = 'mixto'. Null en ventas con un solo método. */
+  @Column('simple-json', { name: 'pagos_json', nullable: true })
+  pagos?: PagoVenta[] | null;
+
   @Column('double')
   total: number;
+
+  /** Tasa de IGV (%) vigente al vender, para que una reimpresión salga igual. */
+  @Column('double', { nullable: true })
+  igv?: number | null;
 
   @CreateDateColumn({ type: 'datetime' })
   createdAt: Date;

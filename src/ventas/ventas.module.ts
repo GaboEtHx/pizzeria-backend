@@ -6,8 +6,10 @@ import { VentasController } from './ventas.controller';
 import { RealtimeModule } from '../realtime/realtime.module';
 import { ConfigModule as PizzeriaConfigModule } from '../config/config.module';
 
+import { JornadasModule } from '../jornadas/jornadas.module';
+
 @Module({
-  imports: [TypeOrmModule.forFeature([Venta]), RealtimeModule, PizzeriaConfigModule],
+  imports: [TypeOrmModule.forFeature([Venta]), RealtimeModule, PizzeriaConfigModule, JornadasModule],
   controllers: [VentasController],
   providers: [VentasService],
 })

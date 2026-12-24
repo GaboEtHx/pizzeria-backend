@@ -23,14 +23,26 @@ export class ConfigService {
 
   async set(clave: string, valor: Record<string, any>) {
     if (clave !== 'auth' && !TIPOS_VALIDOS.includes(clave)) throw new NotFoundException();
-    await this.cfgRepo.save({ clave, valor });
+    await this.cfgRepo.manager.transaction(async (trx) => {
+      if (clave === 'boleta' || clave === 'factura') {
+        // Si se vendió mientras el admin editaba, no retroceder la numeración de la misma serie
+        const row = await trx.findOne(Configuracion, { where: { clave }, lock: { mode: 'pessimistic_write' } });
+        const actual = Number(row?.valor?.correlativo || 1);
+        const nuevo = Math.floor(Number(valor.correlativo) || 1);
+        valor.correlativo = row?.valor?.serie === valor.serie ? Math.max(actual, nuevo) : Math.max(1, nuevo);
+      }
+      await trx.save(Configuracion, { clave, valor });
+    });
     return { ok: true };
   }
 
   /** Avanza y retorna el correlativo de boleta/factura de forma atómica (equivalente a ConfigDB.next_correlativo). */
   async nextCorrelativo(tipo: 'boleta' | 'factura'): Promise<number> {
     return this.cfgRepo.manager.transaction(async (trx) => {
-      const row = await trx.findOne(Configuracion, { where: { clave: tipo } });
+      const row = await trx.findOne(Configuracion, {
+        where: { clave: tipo },
+        lock: { mode: 'pessimistic_write' }, // dos cajas a la vez nunca repiten número
+      });
       const cfg = row?.valor || {};
       const n = Number(cfg.correlativo || 1);
       cfg.correlativo = n + 1;

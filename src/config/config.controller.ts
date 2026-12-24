@@ -13,6 +13,7 @@ export class ConfigController {
   constructor(private cfg: ConfigService) {}
 
   @Get('auth')
+  @Roles(Rol.ADMIN)
   getAuth() {
     return this.cfg.get('auth');
   }
