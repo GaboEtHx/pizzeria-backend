@@ -24,12 +24,13 @@ export class JornadasController {
   }
 
   @Post(':fecha/cerrar')
+  @Roles(Rol.JEFE)
   cerrar(@Param('fecha') fecha: string, @Body() dto: CerrarJornadaDto, @CurrentUser() user: JwtPayloadUser) {
     return this.jornadas.cerrar(fecha, dto, user.nombre);
   }
 
   @Post(':fecha/reabrir')
-  @Roles(Rol.ADMIN, Rol.JEFE) // El cajero cierra, pero no puede reabrir
+  @Roles(Rol.ADMIN, Rol.JEFE)
   reabrir(@Param('fecha') fecha: string, @CurrentUser() user: JwtPayloadUser) {
     return this.jornadas.reabrir(fecha, user.nombre);
   }

@@ -72,7 +72,7 @@ salvo `POST /auth/login` y `GET /carta`.
 - `GET/POST/PUT/DELETE /gastos`
 - `GET /carta` (pública, sin sesión: categorías y precios para la página web)
 - `GET /jornadas` (historial) · `GET /jornadas/:fecha` (totales del día)
-- `POST /jornadas/:fecha/cerrar` (cualquier rol) · `POST /jornadas/:fecha/reabrir` (jefe/admin)
+- `POST /jornadas/:fecha/cerrar` (solo jefe) · `POST /jornadas/:fecha/reabrir` (jefe/admin)
 - `GET/PUT /config/:tipo` (`boleta` | `factura` | `sistema`)
 - `GET/PUT /tokens-api` (solo admin; nunca devuelve el token)
 - `GET /proxy/dni/:numero`, `GET /proxy/ruc/:numero`
