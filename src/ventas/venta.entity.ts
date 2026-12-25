@@ -57,6 +57,10 @@ export class Venta {
   @Column('text', { nullable: true })
   cajero?: string;
 
+  /** Mozo que tomó el pedido. Vacío si se vendió directo en caja. */
+  @Column('varchar', { length: 150, nullable: true })
+  mozo?: string | null;
+
   @Column('varchar', { length: 20, name: 'sunat_estado', default: 'PENDIENTE' })
   sunatEstado: string;
 

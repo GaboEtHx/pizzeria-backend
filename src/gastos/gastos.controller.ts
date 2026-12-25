@@ -2,13 +2,14 @@ import { Body, Controller, Delete, Get, Param, Post, Put, UseGuards } from '@nes
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
-import { Rol } from '../common/enums/rol.enum';
+import { ROLES_CAJA, Rol } from '../common/enums/rol.enum';
 import { CurrentUser, JwtPayloadUser } from '../common/decorators/current-user.decorator';
 import { GastosService } from './gastos.service';
 import { CreateGastoDto, UpdateGastoDto } from './dto/gasto.dto';
 
 @Controller('gastos')
 @UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(...ROLES_CAJA)
 export class GastosController {
   constructor(private gastos: GastosService) {}
 

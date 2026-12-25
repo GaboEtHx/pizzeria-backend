@@ -23,7 +23,7 @@ export class CreateUsuarioDto {
   @MaxLength(CLAVE_MAX, msgMax)
   password: string;
 
-  @IsIn([Rol.ADMIN, Rol.JEFE, Rol.CAJERO])
+  @IsIn(Object.values(Rol))
   rol: Rol;
 }
 
@@ -33,7 +33,7 @@ export class UpdateUsuarioDto {
   @MaxLength(150)
   nombre: string;
 
-  @IsIn([Rol.ADMIN, Rol.JEFE, Rol.CAJERO])
+  @IsIn(Object.values(Rol))
   rol: Rol;
 
   @IsOptional()

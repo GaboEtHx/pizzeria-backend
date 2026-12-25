@@ -7,7 +7,7 @@ manteniendo el mismo modelo de datos y las mismas reglas de negocio.
 - **NestJS 10** + TypeScript
 - **TypeORM** + **MySQL** (driver `mysql2`)
 - **JWT** (`@nestjs/jwt` + `passport-jwt`) en lugar de tokens de sesión en memoria
-- **Roles**: `admin`, `jefe`, `cajero` (guard `@Roles(...)`)
+- **Roles**: `admin`, `jefe`, `cajero`, `mozo` (guard `@Roles(...)`)
 - **Socket.IO** para tiempo real (equivalente al `ConnectionManager` de WebSockets)
 
 ## Cómo correrlo
@@ -52,6 +52,7 @@ src/
 ├── usuarios/         CRUD de usuarios (solo admin)
 ├── catalogo/         Categorías y productos (lectura: todos, escritura: admin)
 ├── ventas/           Registro de ventas + correlativo de boleta/factura
+├── pedidos/          Pedidos del mozo que caja acepta y convierte en ventas
 ├── gastos/           Gastos/compras de insumos del día
 ├── jornadas/         Cierre y reapertura de jornada
 ├── config/           Config de boleta/factura/sistema + tokens DNI/RUC + caché clientes
@@ -68,8 +69,10 @@ salvo `POST /auth/login` y `GET /carta`.
 - `POST /auth/login` → `{ token, role, nombre, username }`
 - `GET/POST/PUT/DELETE /usuarios` (solo admin)
 - `GET /categorias`, `GET /productos` (cualquier rol) · `POST/PUT/DELETE` (solo admin)
-- `GET/POST /ventas` (cualquier rol) · `GET /ventas/anuladas` y `POST /ventas/:id/anular` (jefe/admin)
-- `GET/POST/PUT/DELETE /gastos`
+- `GET/POST /ventas` (todos menos el mozo) · `GET /ventas/anuladas` y `POST /ventas/:id/anular` (jefe/admin)
+- `GET /pedidos/mios`, `POST /pedidos`, `PUT /pedidos/:id`, `POST /pedidos/:id/{enviar,recuperar,cancelar}` (mozo, solo los suyos)
+- `GET /pedidos/pendientes`, `POST /pedidos/:id/{aceptar,devolver}` (cajero, jefe, admin)
+- `GET/POST/PUT/DELETE /gastos` (todos menos el mozo)
 - `GET /carta` (pública, sin sesión: categorías y precios para la página web)
 - `GET /jornadas` (historial) · `GET /jornadas/:fecha` (totales y stock del día); solo jefe/admin
 - `PUT /jornadas/:fecha/stock` (jefe/admin): masas y gaseosas que entran ese día
@@ -86,6 +89,12 @@ salvo `POST /auth/login` y `GET /carta`.
 - Cada pizza extra grande descuenta además una `bebida_promo` (Pepsi de litro y medio), que no aparece en la carta porque no se vende sola.
 - Al cerrar la caja se guarda una foto del stock. Si se corrige un día pasado, hay que reabrir y cerrar también los siguientes.
 - Vender sin stock no se bloquea: el faltante aparece en rojo y al día siguiente pasa 0.
+
+## Pedidos del mozo
+- Estados: `tomado` → `enviado` → `en_caja`. Caja puede devolverlo (vuelve a `tomado` con el motivo) y el mozo puede cancelarlo mientras no lo envíe.
+- Al aceptarlo se crea la venta con el mismo id del pedido y `ventas.mozo` = nombre del mozo. Las ventas hechas en caja tienen `mozo` vacío.
+- El pedido no usa número de boleta ni descuenta stock: eso ocurre recién al aceptarlo.
+- Si se limpian las ventas de prueba, hay que vaciar también `pedidos`.
 
 ## Pendiente / fuera de alcance de esta primera versión
 Estas funciones del sistema original son específicas de Windows/escritorio y no

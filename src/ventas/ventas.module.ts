@@ -13,5 +13,6 @@ import { JornadasModule } from '../jornadas/jornadas.module';
   imports: [TypeOrmModule.forFeature([Venta, Producto]), RealtimeModule, PizzeriaConfigModule, JornadasModule],
   controllers: [VentasController],
   providers: [VentasService],
+  exports: [VentasService],
 })
 export class VentasModule {}

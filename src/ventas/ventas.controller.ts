@@ -2,13 +2,14 @@ import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
-import { Rol } from '../common/enums/rol.enum';
+import { ROLES_CAJA, Rol } from '../common/enums/rol.enum';
 import { CurrentUser, JwtPayloadUser } from '../common/decorators/current-user.decorator';
 import { VentasService } from './ventas.service';
 import { AnularVentaDto, CreateVentaDto } from './dto/venta.dto';
 
 @Controller('ventas')
 @UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(...ROLES_CAJA)
 export class VentasController {
   constructor(private ventas: VentasService) {}
 

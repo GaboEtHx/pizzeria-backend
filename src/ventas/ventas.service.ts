@@ -29,9 +29,8 @@ export class VentasService {
     return this.repo.find({ where: { anuladaAt: Not(IsNull()) }, order: { createdAt: 'ASC' } });
   }
 
-  async add(dto: CreateVentaDto, cajero: string) {
-    // Se valida todo ANTES de pedir el correlativo para no dejar saltos en la numeración
-    await this.jornadas.exigirAbierta(fechaLima());
+  /** Comprueba lo que llega del navegador contra la carta. No guarda nada. */
+  async revisar(dto: CreateVentaDto) {
     const items = await this.itemsDesdeCarta(dto);
     const total = redondear(items.reduce((s, i) => s + i.precio * i.cantidad, 0));
     if (Math.abs(total - dto.total) > 0.005) {
@@ -41,13 +40,23 @@ export class VentasService {
     if (dto.tipoComprobante === 'factura' && (!/^\d{11}$/.test(dto.clienteDocumento || '') || !dto.clienteNombre?.trim())) {
       throw new BadRequestException('La factura necesita un RUC de 11 dígitos y la razón social');
     }
+    return { items, total, pagos };
+  }
+
+  /** `pedido`: viene de un mozo. La venta toma el id del pedido para no registrarlo dos veces. */
+  async add(dto: CreateVentaDto, cajero: string, pedido?: { id: string; mozo: string }) {
+    // Se valida todo ANTES de pedir el correlativo para no dejar saltos en la numeración
+    await this.jornadas.exigirAbierta(fechaLima());
+    const previa = pedido && (await this.repo.findOne({ where: { id: pedido.id } }));
+    if (previa) return { ok: true, id: previa.id, numeroComprobante: previa.numeroComprobante, venta: previa };
+    const { items, total, pagos } = await this.revisar(dto);
     const sistema = await this.pizzeriaConfig.get('sistema');
 
     // Correlativo atómico de boleta/factura (igual que ConfigDB.next_correlativo en Python)
     const numeroComprobante = await this.pizzeriaConfig.nextNumeroComprobante(dto.tipoComprobante);
 
     const venta = this.repo.create({
-      id: uuid(),
+      id: pedido?.id ?? uuid(),
       numeroComprobante,
       tipoComprobante: dto.tipoComprobante,
       metodoPago: dto.metodoPago,
@@ -60,6 +69,7 @@ export class VentasService {
       clienteNombre: dto.clienteNombre,
       clienteRazonSocial: dto.clienteRazonSocial,
       cajero,
+      mozo: pedido?.mozo ?? null,
       sunatEstado: 'PENDIENTE',
       items,
       pagos,
