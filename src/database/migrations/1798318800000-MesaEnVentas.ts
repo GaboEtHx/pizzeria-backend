@@ -8,7 +8,6 @@ export class MesaEnVentas1798318800000 implements MigrationInterface {
     if (!(await q.hasColumn('ventas', 'mesa'))) {
       await q.addColumn('ventas', new TableColumn({ name: 'mesa', type: 'varchar', length: '60', isNullable: true }));
     }
-    await q.query('UPDATE ventas v JOIN pedidos p ON p.id = v.id SET v.mesa = p.mesa WHERE v.mesa IS NULL');
   }
 
   async down() {
