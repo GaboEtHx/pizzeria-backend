@@ -79,7 +79,7 @@ export class PedidosService {
     const res = await this.repo.manager.transaction(async (trx) => {
       const pedido = await trx.findOne(Pedido, { where: { id }, lock: { mode: 'pessimistic_write' } });
       if (pedido?.estado !== 'enviado') throw this.yaCambio();
-      const venta = await this.ventas.add(dto, cajero, { id, mozo: pedido.mozo });
+      const venta = await this.ventas.add(dto, cajero, { id, mozo: pedido.mozo, mesa: pedido.mesa });
       await trx.update(Pedido, { id }, { estado: 'en_caja', aceptadoAt: new Date() });
       return venta;
     });

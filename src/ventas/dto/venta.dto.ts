@@ -51,6 +51,13 @@ export class CreateVentaDto {
   @IsOptional() @IsString() @MaxLength(200) clienteNombre?: string;
   @IsOptional() @IsString() @MaxLength(200) clienteRazonSocial?: string;
 
+  /** Mesa o referencia para la cocina. */
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  mesa?: string;
+
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(200)

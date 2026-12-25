@@ -44,7 +44,7 @@ export class VentasService {
   }
 
   /** `pedido`: viene de un mozo. La venta toma el id del pedido para no registrarlo dos veces. */
-  async add(dto: CreateVentaDto, cajero: string, pedido?: { id: string; mozo: string }) {
+  async add(dto: CreateVentaDto, cajero: string, pedido?: { id: string; mozo: string; mesa: string | null }) {
     // Se valida todo ANTES de pedir el correlativo para no dejar saltos en la numeración
     await this.jornadas.exigirAbierta(fechaLima());
     const previa = pedido && (await this.repo.findOne({ where: { id: pedido.id } }));
@@ -70,6 +70,7 @@ export class VentasService {
       clienteRazonSocial: dto.clienteRazonSocial,
       cajero,
       mozo: pedido?.mozo ?? null,
+      mesa: (dto.mesa ?? pedido?.mesa) || null,
       sunatEstado: 'PENDIENTE',
       items,
       pagos,

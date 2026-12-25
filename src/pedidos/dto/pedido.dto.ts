@@ -5,12 +5,6 @@ import { CreateVentaDto } from '../../ventas/dto/venta.dto';
 const recortar = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
 export class GuardarPedidoDto extends CreateVentaDto {
-  @Transform(recortar)
-  @IsOptional()
-  @IsString()
-  @MaxLength(60)
-  mesa?: string;
-
   /** true: se manda a caja de una vez. */
   @IsOptional()
   @IsBoolean()

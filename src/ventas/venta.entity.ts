@@ -61,6 +61,10 @@ export class Venta {
   @Column('varchar', { length: 150, nullable: true })
   mozo?: string | null;
 
+  /** Mesa o referencia para la cocina, p. ej. "Mesa 4". */
+  @Column('varchar', { length: 60, nullable: true })
+  mesa?: string | null;
+
   @Column('varchar', { length: 20, name: 'sunat_estado', default: 'PENDIENTE' })
   sunatEstado: string;
 
