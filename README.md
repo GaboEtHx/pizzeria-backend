@@ -82,7 +82,8 @@ salvo `POST /auth/login` y `GET /carta`.
 - Queda = sobró de ayer + ingresado hoy + comprado − vendido − gratis. Se calcula en `jornadas/stock.service.ts`
   con las ventas y los gastos; anular una venta o borrar la compra lo corrige solo.
 - Qué descuenta cada producto está en `productos.control` (ver `catalogo/control-stock.ts`) y se cambia al editar el producto.
-- Cada pizza extra grande descuenta además una `bebida_promo` (Pepsi de litro y medio).
+- Se preparan masas pequeñas, medianas y grandes. Una personal gasta 1/8 de grande (una tajada) y una extra grande, 1 grande (`CONSUMO`).
+- Cada pizza extra grande descuenta además una `bebida_promo` (Pepsi de litro y medio), que no aparece en la carta porque no se vende sola.
 - Al cerrar la caja se guarda una foto del stock. Si se corrige un día pasado, hay que reabrir y cerrar también los siguientes.
 - Vender sin stock no se bloquea: el faltante aparece en rojo y al día siguiente pasa 0.
 

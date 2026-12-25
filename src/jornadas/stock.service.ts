@@ -2,7 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { And, Between, IsNull, LessThan, MoreThanOrEqual, Not, Repository } from 'typeorm';
 import { Producto } from '../catalogo/producto.entity';
-import { MASAS, esBebida } from '../catalogo/control-stock';
+import { CONSUMO, MASAS, esBebida } from '../catalogo/control-stock';
 import { Gasto } from '../gastos/gasto.entity';
 import { Venta } from '../ventas/venta.entity';
 import { fechaLima, rangoDiaLima } from '../common/fecha-lima';
@@ -19,10 +19,14 @@ export interface FilaStock {
   ingreso: number;
   /** Comprado durante el día (viene de Gastos). */
   comprado: number;
+  /** En la masa grande puede tener octavos: cada pizza personal gasta una tajada de 8. */
   vendido: number;
+  /** Solo en la masa grande: cuántas pizzas de otros tamaños salieron de ella. */
+  extraGrandes?: number;
+  personales?: number;
   /** Entregado gratis con pizzas extra grandes. */
   promo: number;
-  /** Negativo si se vendió más de lo que se ingresó. A mañana nunca pasa menos de 0. */
+  /** Enteras = parte entera hacia abajo; el resto son tajadas sueltas. Negativo si se vendió más de lo ingresado. */
   queda: number;
   esPromo?: boolean;
 }
@@ -35,6 +39,9 @@ export interface StockDia {
 type Cuenta = Map<string, number>;
 const sumar = (c: Cuenta, clave: string, n: number) => c.set(clave, (c.get(clave) || 0) + n);
 const porDia = (m: Map<string, Cuenta>, fecha: string) => m.get(fecha) || m.set(fecha, new Map()).get(fecha)!;
+/** Lo que llega al día siguiente: nunca enteras en negativo, y las tajadas sueltas se conservan. */
+const pasa = (queda: number) => Math.max(0, Math.floor(queda)) + (queda - Math.floor(queda));
+const porNombre = (p: Producto) => p.nombre.split(' ')[0];
 const diaSiguiente = (fecha: string) => new Date(Date.parse(`${fecha}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
 /**
@@ -56,9 +63,10 @@ export class StockService {
     // Un día cerrado se muestra como quedó al cerrarlo
     if (jornada?.estado === 'finalizada' && jornada.datos?.stock) return jornada.datos.stock;
 
-    const productos = await this.productos.find({ order: { createdAt: 'ASC', precio: 'ASC' } });
+    const productos = await this.productos.find({ order: { precio: 'ASC' } });
     const controlDe = new Map(productos.map((p) => [p.id, p.control]));
-    const bebidas = productos.filter((p) => esBebida(p.control));
+    // Por marca y, dentro de cada una, de menor a mayor precio
+    const bebidas = productos.filter((p) => esBebida(p.control)).sort((a, b) => porNombre(a).localeCompare(porNombre(b), 'es'));
     const promoId = bebidas.find((p) => p.control === 'bebida_promo')?.id;
 
     // Se parte del último cierre; los días sin cerrar que haya en medio se recorren uno por uno
@@ -69,7 +77,7 @@ export class StockService {
       .getOne();
     let sobra: Cuenta = new Map();
     for (const f of [...(cierre?.datos?.stock.masas || []), ...(cierre?.datos?.stock.gaseosas || [])] as FilaStock[]) {
-      sobra.set(f.clave, Math.max(0, f.queda));
+      sobra.set(f.clave, pasa(f.queda));
     }
     const inicio = cierre ? diaSiguiente(cierre.fecha) : await this.primerDia(fecha);
 
@@ -86,6 +94,7 @@ export class StockService {
     const comprado = new Map<string, Cuenta>();
     const vendido = new Map<string, Cuenta>();
     const promo = new Map<string, Cuenta>();
+    const pizzas = new Map<string, Cuenta>();
     for (const i of ingresos) sumar(porDia(ingreso, i.fecha), i.clave, i.cantidad);
     for (const g of compras) sumar(porDia(comprado, g.fecha), g.productoId!, g.unidades || 0);
     for (const v of ventas) {
@@ -94,7 +103,12 @@ export class StockService {
         // Las ventas anteriores a este control no guardaron `control`: se usa el actual del producto
         const control = it.control !== undefined ? it.control : controlDe.get(it.productId);
         if (!control) continue;
-        sumar(porDia(vendido, f), esBebida(control) ? it.productId : control, it.cantidad);
+        if (esBebida(control)) {
+          sumar(porDia(vendido, f), it.productId, it.cantidad);
+        } else if (CONSUMO[control]) {
+          sumar(porDia(vendido, f), CONSUMO[control].masa, CONSUMO[control].cantidad * it.cantidad);
+          sumar(porDia(pizzas, f), control, it.cantidad);
+        }
         if (control === 'extra_grande' && promoId) sumar(porDia(promo, f), promoId, it.cantidad);
       }
     }
@@ -114,11 +128,12 @@ export class StockService {
           comprado: n(comprado, clave),
           vendido: n(vendido, clave),
           promo: n(promo, clave),
+          ...(clave === 'grande' && { extraGrandes: n(pizzas, 'extra_grande'), personales: n(pizzas, 'personal') }),
         };
         return { ...x, queda: x.ayer + x.ingreso + x.comprado - x.vendido - x.promo, ...(esPromo && { esPromo }) };
       });
       if (f >= fecha) return { masas: hoy.slice(0, MASAS.length), gaseosas: hoy.slice(MASAS.length) };
-      sobra = new Map(hoy.map((x) => [x.clave, Math.max(0, x.queda)]));
+      sobra = new Map(hoy.map((x) => [x.clave, pasa(x.queda)]));
     }
   }
 

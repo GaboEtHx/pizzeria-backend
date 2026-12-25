@@ -53,7 +53,8 @@ export class CatalogoService {
     const [categorias, productos] = await Promise.all([this.allCategorias(), this.allProductos()]);
     return {
       categorias: categorias.map(({ id, nombre, icon, orden }) => ({ id, nombre, icon, orden })),
-      productos: productos.map(({ id, nombre, precio, categoryId }) => ({ id, nombre, precio, categoryId })),
+      // La gaseosa de regalo no se vende sola
+      productos: productos.filter((p) => p.control !== 'bebida_promo').map(({ id, nombre, precio, categoryId }) => ({ id, nombre, precio, categoryId })),
     };
   }
 
