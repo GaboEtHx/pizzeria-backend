@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Not, Repository } from 'typeorm';
 import { randomUUID as uuid } from 'crypto';
 import { Categoria } from './categoria.entity';
 import { Producto } from './producto.entity';
+import { deducirControl } from './control-stock';
 import { CreateCategoriaDto, CreateProductoDto, UpdateCategoriaDto, UpdateProductoDto } from './dto/catalogo.dto';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 
@@ -61,21 +62,30 @@ export class CatalogoService {
   }
 
   async addProducto(dto: CreateProductoDto) {
+    const categoria = await this.categorias.findOne({ where: { id: dto.categoryId } });
     const prod = this.productos.create({
       id: uuid(),
       nombre: dto.nombre,
       precio: dto.precio,
       categoryId: dto.categoryId,
+      control: dto.control !== undefined ? dto.control : deducirControl(dto.nombre, categoria?.nombre),
     });
     await this.productos.save(prod);
+    await this.dejarUnaPromo(prod);
     this.realtime.broadcast('productos_updated');
     return { ok: true, id: prod.id };
   }
 
   async updateProducto(id: string, dto: UpdateProductoDto) {
-    await this.productos.update({ id }, { nombre: dto.nombre, precio: dto.precio, categoryId: dto.categoryId });
+    await this.productos.update({ id }, { nombre: dto.nombre, precio: dto.precio, categoryId: dto.categoryId, control: dto.control });
+    await this.dejarUnaPromo({ id, control: dto.control });
     this.realtime.broadcast('productos_updated');
     return { ok: true };
+  }
+
+  /** Solo una bebida sale gratis con las extra grandes: marcar otra desmarca la anterior. */
+  private async dejarUnaPromo({ id, control }: Pick<Producto, 'id' | 'control'>) {
+    if (control === 'bebida_promo') await this.productos.update({ id: Not(id), control }, { control: 'bebida' });
   }
 
   async deleteProducto(id: string) {

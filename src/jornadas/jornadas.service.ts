@@ -4,7 +4,8 @@ import { And, IsNull, LessThan, MoreThanOrEqual, Repository } from 'typeorm';
 import { Jornada } from './jornada.entity';
 import { Venta } from '../ventas/venta.entity';
 import { Gasto } from '../gastos/gasto.entity';
-import { CerrarJornadaDto } from './dto/jornada.dto';
+import { CerrarJornadaDto, IngresoDto } from './dto/jornada.dto';
+import { StockService } from './stock.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { esFechaValida, fechaLima, rangoDiaLima, redondear } from '../common/fecha-lima';
 
@@ -14,6 +15,7 @@ export class JornadasService {
     @InjectRepository(Jornada) private repo: Repository<Jornada>,
     @InjectRepository(Venta) private ventas: Repository<Venta>,
     @InjectRepository(Gasto) private gastos: Repository<Gasto>,
+    private stock: StockService,
     private realtime: RealtimeGateway,
   ) {}
 
@@ -23,8 +25,9 @@ export class JornadasService {
 
   async get(fecha: string) {
     this.validarFecha(fecha);
+    if (fecha > fechaLima()) throw new BadRequestException('Ese día todavía no llega');
     const jornada = await this.repo.findOne({ where: { fecha } });
-    return { fecha, jornada, resumen: await this.resumen(fecha) };
+    return { fecha, jornada, resumen: await this.resumen(fecha), stock: await this.stock.dia(fecha) };
   }
 
   /** Suma ventas y gastos de un día de Perú. Los pagos mixtos se reparten por método. */
@@ -47,6 +50,15 @@ export class JornadasService {
     };
   }
 
+  async guardarStock(fecha: string, ingresos: IngresoDto[], usuario: string) {
+    this.validarFecha(fecha);
+    if (fecha > fechaLima()) throw new BadRequestException('Ese día todavía no llega');
+    await this.exigirAbierta(fecha);
+    await this.stock.guardar(fecha, ingresos, usuario);
+    this.realtime.broadcast('jornada_actualizada', { fecha });
+    return { ok: true };
+  }
+
   async cerrar(fecha: string, dto: CerrarJornadaDto, usuario: string) {
     this.validarFecha(fecha);
     if (fecha > fechaLima()) throw new BadRequestException('No se puede cerrar un día que todavía no llega');
@@ -67,6 +79,7 @@ export class JornadasService {
       diferencia: redondear(dto.efectivoContado - efectivoEsperado),
       observaciones: dto.observaciones || '',
       cerradoPor: usuario,
+      stock: await this.stock.dia(fecha),
     };
     await this.repo.save({ ...previa, fecha, estado: 'finalizada', finalizadoAt: new Date().toISOString(), datos });
     this.realtime.broadcast('jornada_actualizada', { fecha });

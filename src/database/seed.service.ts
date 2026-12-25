@@ -6,6 +6,7 @@ import { randomUUID as uuid } from 'crypto';
 import { Usuario } from '../usuarios/usuario.entity';
 import { Categoria } from '../catalogo/categoria.entity';
 import { Producto } from '../catalogo/producto.entity';
+import { BEBIDAS, deducirControl } from '../catalogo/control-stock';
 import { Configuracion } from '../config/configuracion.entity';
 import { ApiToken } from '../config/api-token.entity';
 import { CLAVE_MIN } from '../usuarios/dto/usuario.dto';
@@ -121,6 +122,7 @@ export class SeedService implements OnApplicationBootstrap {
       ['Pizzas VIP', '👑'],
       ['Exclusivas', '🍽️'],
       ['Extra Grandes', '🧀'],
+      ['Bebidas', '🥤'],
     ];
     const catIds: Record<string, string> = {};
     let orden = 0;
@@ -213,8 +215,10 @@ export class SeedService implements OnApplicationBootstrap {
       prods.push([nombre, 'Extra Grandes', 55]);
     }
 
+    for (const [nombre, precio] of BEBIDAS) prods.push([nombre, 'Bebidas', precio]);
+
     for (const [nombre, catNombre, precio] of prods) {
-      await this.productos.save({ id: uuid(), nombre, precio, categoryId: catIds[catNombre] });
+      await this.productos.save({ id: uuid(), nombre, precio, categoryId: catIds[catNombre], control: deducirControl(nombre, catNombre) });
     }
     this.logger.log(`🍕 Carta oficial de Pizzería Gabriel sembrada (${cats.length} categorías, ${prods.length} productos)`);
   }

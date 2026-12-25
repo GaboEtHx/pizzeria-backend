@@ -71,11 +71,20 @@ salvo `POST /auth/login` y `GET /carta`.
 - `GET/POST /ventas` (cualquier rol) · `GET /ventas/anuladas` y `POST /ventas/:id/anular` (jefe/admin)
 - `GET/POST/PUT/DELETE /gastos`
 - `GET /carta` (pública, sin sesión: categorías y precios para la página web)
-- `GET /jornadas` (historial) · `GET /jornadas/:fecha` (totales del día)
+- `GET /jornadas` (historial) · `GET /jornadas/:fecha` (totales y stock del día); solo jefe/admin
+- `PUT /jornadas/:fecha/stock` (jefe/admin): masas y gaseosas que entran ese día
 - `POST /jornadas/:fecha/cerrar` (solo jefe) · `POST /jornadas/:fecha/reabrir` (jefe/admin)
 - `GET/PUT /config/:tipo` (`boleta` | `factura` | `sistema`)
 - `GET/PUT /tokens-api` (solo admin; nunca devuelve el token)
 - `GET /proxy/dni/:numero`, `GET /proxy/ruc/:numero`
+
+## Control de masas y gaseosas
+- Queda = sobró de ayer + ingresado hoy + comprado − vendido − gratis. Se calcula en `jornadas/stock.service.ts`
+  con las ventas y los gastos; anular una venta o borrar la compra lo corrige solo.
+- Qué descuenta cada producto está en `productos.control` (ver `catalogo/control-stock.ts`) y se cambia al editar el producto.
+- Cada pizza extra grande descuenta además una `bebida_promo` (Pepsi de litro y medio).
+- Al cerrar la caja se guarda una foto del stock. Si se corrige un día pasado, hay que reabrir y cerrar también los siguientes.
+- Vender sin stock no se bloquea: el faltante aparece en rojo y al día siguiente pasa 0.
 
 ## Pendiente / fuera de alcance de esta primera versión
 Estas funciones del sistema original son específicas de Windows/escritorio y no

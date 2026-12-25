@@ -7,6 +7,8 @@ export interface VentaItem {
   categoryId?: string;
   categoria?: string;
   cantidad: number;
+  /** Stock que descontó (masa o bebida). Queda guardado aunque después cambie la carta. */
+  control?: string | null;
 }
 
 export interface PagoVenta {

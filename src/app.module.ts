@@ -8,6 +8,7 @@ import { Producto } from './catalogo/producto.entity';
 import { Venta } from './ventas/venta.entity';
 import { Gasto } from './gastos/gasto.entity';
 import { Jornada } from './jornadas/jornada.entity';
+import { StockIngreso } from './jornadas/stock-ingreso.entity';
 import { Configuracion } from './config/configuracion.entity';
 import { ApiToken, ClienteCache } from './config/api-token.entity';
 
@@ -37,7 +38,7 @@ import { seguridadMysql, validarEnv } from './common/env';
         username: config.get<string>('DB_USERNAME', 'pizzeria'),
         password: config.get<string>('DB_PASSWORD', ''),
         database: config.get<string>('DB_DATABASE', 'pizzeria_gabriel'),
-        entities: [Usuario, Categoria, Producto, Venta, Gasto, Jornada, Configuracion, ApiToken, ClienteCache],
+        entities: [Usuario, Categoria, Producto, Venta, Gasto, Jornada, StockIngreso, Configuracion, ApiToken, ClienteCache],
         // Las tablas solo cambian con migraciones revisadas (src/database/migrations).
         // No volver a activar synchronize: puede borrar columnas con datos.
         synchronize: false,

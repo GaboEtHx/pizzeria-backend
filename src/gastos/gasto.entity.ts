@@ -17,6 +17,13 @@ export class Gasto {
   @Column('double')
   monto: number;
 
+  /** Si el gasto fue comprar gaseosas: cuál y cuántas. Se suman al stock del día. */
+  @Column('varchar', { length: 36, name: 'producto_id', nullable: true })
+  productoId?: string | null;
+
+  @Column('int', { nullable: true })
+  unidades?: number | null;
+
   @Column('varchar', { length: 10, nullable: true })
   hora?: string;
 

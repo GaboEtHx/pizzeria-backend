@@ -20,6 +20,10 @@ export class Producto {
   @Column('double')
   precio: number;
 
+  /** Qué stock descuenta al venderse (ver control-stock.ts). */
+  @Column('varchar', { length: 20, nullable: true })
+  control?: string | null;
+
   @Column('varchar', { length: 36, name: 'category_id' })
   categoryId: string;
 

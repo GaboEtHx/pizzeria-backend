@@ -81,7 +81,7 @@ export class VentasService {
     return dto.items.map(({ productId, cantidad }) => {
       const p = porId.get(productId);
       if (!p) throw new BadRequestException('Un producto del pedido ya no está en la carta. Quítalo y vuelve a agregarlo');
-      return { productId, producto: p.nombre, precio: p.precio, categoryId: p.categoryId, categoria: p.categoria?.nombre, cantidad };
+      return { productId, producto: p.nombre, precio: p.precio, categoryId: p.categoryId, categoria: p.categoria?.nombre, cantidad, control: p.control ?? null };
     });
   }
 
