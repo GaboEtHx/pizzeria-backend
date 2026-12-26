@@ -15,6 +15,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import type { TipoComprobante } from '../venta.entity';
 
 /** Solo qué y cuánto: el nombre y el precio los pone el servidor desde la carta. */
 class VentaItemDto {
@@ -28,8 +29,8 @@ class PagoVentaDto {
 }
 
 export class CreateVentaDto {
-  @IsIn(['boleta', 'factura'])
-  tipoComprobante: 'boleta' | 'factura';
+  @IsIn(['boleta', 'factura', 'simple'])
+  tipoComprobante: TipoComprobante;
 
   @IsIn(['efectivo', 'tarjeta', 'yape', 'plin', 'mixto'])
   metodoPago: string;
@@ -70,6 +71,16 @@ export class CreateVentaDto {
   /** Lo que vio el cajero. Si no coincide con la carta actual, la venta se rechaza. */
   @IsNumber() @Min(0)
   total: number;
+}
+
+/** Con qué se pagó lo que faltaba. Tiene que sumar exactamente el saldo. */
+export class CobrarVentaDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(4)
+  @ValidateNested({ each: true })
+  @Type(() => PagoVentaDto)
+  pagos: PagoVentaDto[];
 }
 
 export class AnularVentaDto {

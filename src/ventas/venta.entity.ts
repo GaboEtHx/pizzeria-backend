@@ -11,6 +11,9 @@ export interface VentaItem {
   control?: string | null;
 }
 
+/** simple: control interno del local, sin DNI y sin pasar por SUNAT. */
+export type TipoComprobante = 'boleta' | 'factura' | 'simple';
+
 export interface PagoVenta {
   metodo: string;
   monto: number;
@@ -25,7 +28,7 @@ export class Venta {
   numeroComprobante: string;
 
   @Column('varchar', { length: 10, name: 'tipo_comprobante' })
-  tipoComprobante: 'boleta' | 'factura';
+  tipoComprobante: TipoComprobante;
 
   @Column('varchar', { length: 20, name: 'metodo_pago' })
   metodoPago: string;
@@ -85,6 +88,26 @@ export class Venta {
 
   @Column('double')
   total: number;
+
+  /** Cobrado hasta ahora: 0 = pendiente de pago, igual al total = pagado. Si se agrega algo después de pagar, queda en medio. */
+  @Column('double', { name: 'monto_pagado', nullable: true })
+  montoPagado?: number | null;
+
+  /** Detalle de lo cobrado por método. */
+  @Column('simple-json', { name: 'cobros_json', nullable: true })
+  cobros?: PagoVenta[] | null;
+
+  @Column('datetime', { name: 'pagado_at', precision: 6, nullable: true })
+  pagadoAt?: Date | null;
+
+  @Column('varchar', { length: 150, name: 'pagado_por', nullable: true })
+  pagadoPor?: string | null;
+
+  @Column('datetime', { name: 'editada_at', precision: 6, nullable: true })
+  editadaAt?: Date | null;
+
+  @Column('varchar', { length: 150, name: 'editada_por', nullable: true })
+  editadaPor?: string | null;
 
   /** Tasa de IGV (%) vigente al vender, para que una reimpresión salga igual. */
   @Column('double', { nullable: true })

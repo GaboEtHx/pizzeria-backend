@@ -95,7 +95,19 @@ export class TelegramService implements OnApplicationBootstrap {
     return { enlace: `https://t.me/${this.bot}?start=${codigo}`, orden: `/start ${codigo}`, minutos: MINUTOS_CODIGO };
   }
 
+  /** Usuarios con algún Telegram conectado. */
+  async conectados() {
+    return [...new Set((await this.chats.find()).map((c) => c.usuarioId))];
+  }
+
+  async desconectarTodos() {
+    this.codigos.clear();
+    await this.chats.clear();
+    return { ok: true };
+  }
+
   async desconectar(usuarioId: string) {
+    for (const [c, d] of this.codigos) if (d.usuarioId === usuarioId) this.codigos.delete(c);
     await this.chats.delete({ usuarioId });
     return { ok: true };
   }

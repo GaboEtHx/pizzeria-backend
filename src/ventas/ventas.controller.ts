@@ -1,11 +1,11 @@
-import { Body, Controller, Get, HttpCode, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { ROLES_CAJA, Rol } from '../common/enums/rol.enum';
 import { CurrentUser, JwtPayloadUser } from '../common/decorators/current-user.decorator';
 import { VentasService } from './ventas.service';
-import { AnularVentaDto, CreateVentaDto } from './dto/venta.dto';
+import { AnularVentaDto, CobrarVentaDto, CreateVentaDto } from './dto/venta.dto';
 
 @Controller('ventas')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -27,6 +27,22 @@ export class VentasController {
   @Post()
   add(@Body() dto: CreateVentaDto, @CurrentUser() user: JwtPayloadUser) {
     return this.ventas.add(dto, user.username);
+  }
+
+  @Put(':id')
+  editar(@Param('id') id: string, @Body() dto: CreateVentaDto, @CurrentUser() user: JwtPayloadUser) {
+    return this.ventas.editar(id, dto, user.username);
+  }
+
+  @Post(':id/cobro')
+  @HttpCode(200)
+  cobrar(@Param('id') id: string, @Body() dto: CobrarVentaDto, @CurrentUser() user: JwtPayloadUser) {
+    return this.ventas.cobrar(id, dto.pagos, user.username);
+  }
+
+  @Delete(':id/cobro')
+  quitarCobro(@Param('id') id: string) {
+    return this.ventas.quitarCobro(id);
   }
 
   @Post(':id/salio')

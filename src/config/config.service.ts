@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { randomUUID as uuid } from 'crypto';
 import { Configuracion } from './configuracion.entity';
+import type { TipoComprobante } from '../ventas/venta.entity';
 import { ApiToken, ClienteCache } from './api-token.entity';
 
 const COMPROBANTE = ['ruc', 'razonSocial', 'direccion', 'telefono', 'email', 'serie', 'correlativo', 'leyenda'];
@@ -10,6 +11,7 @@ const COMPROBANTE = ['ruc', 'razonSocial', 'direccion', 'telefono', 'email', 'se
 const CAMPOS: Record<string, string[]> = {
   boleta: COMPROBANTE,
   factura: COMPROBANTE,
+  simple: ['serie', 'correlativo'], // el resto sale de la boleta
   sistema: ['pdfFolder', 'autoPrint', 'printerName', 'currency', 'igv'],
 };
 
@@ -38,7 +40,7 @@ export class ConfigService {
       throw new BadRequestException('El IGV debe estar entre 0 y 99');
     }
     await this.cfgRepo.manager.transaction(async (trx) => {
-      if (clave === 'boleta' || clave === 'factura') {
+      if (clave !== 'sistema') {
         // Si se vendió mientras el admin editaba, no retroceder la numeración de la misma serie
         const row = await trx.findOne(Configuracion, { where: { clave }, lock: { mode: 'pessimistic_write' } });
         const actual = Number(row?.valor?.correlativo || 1);
@@ -51,7 +53,7 @@ export class ConfigService {
   }
 
   /** Avanza y retorna el correlativo de boleta/factura de forma atómica (equivalente a ConfigDB.next_correlativo). */
-  async nextCorrelativo(tipo: 'boleta' | 'factura'): Promise<number> {
+  async nextCorrelativo(tipo: TipoComprobante): Promise<number> {
     return this.cfgRepo.manager.transaction(async (trx) => {
       const row = await trx.findOne(Configuracion, {
         where: { clave: tipo },
@@ -66,10 +68,10 @@ export class ConfigService {
   }
 
   /** Arma "SERIE-000123" para el número de comprobante de una venta nueva. */
-  async nextNumeroComprobante(tipo: 'boleta' | 'factura'): Promise<string> {
+  async nextNumeroComprobante(tipo: TipoComprobante): Promise<string> {
     const cfg = await this.get(tipo);
     const n = await this.nextCorrelativo(tipo);
-    const serie = cfg.serie || (tipo === 'boleta' ? 'B001' : 'F001');
+    const serie = cfg.serie || { boleta: 'B001', factura: 'F001', simple: 'P001' }[tipo];
     return `${serie}-${String(n).padStart(6, '0')}`;
   }
 

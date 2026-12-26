@@ -1,12 +1,12 @@
 import { Column, CreateDateColumn, Entity, PrimaryColumn } from 'typeorm';
-import type { PagoVenta, VentaItem } from '../ventas/venta.entity';
+import type { PagoVenta, TipoComprobante, VentaItem } from '../ventas/venta.entity';
 
 /** tomado: solo lo ve el mozo · enviado: espera en caja · en_caja: aceptado, ya es una venta · cancelado */
 export type EstadoPedido = 'tomado' | 'enviado' | 'en_caja' | 'cancelado';
 
 /** Lo mismo que se llena al vender. */
 export interface DatosPedido {
-  tipoComprobante: 'boleta' | 'factura';
+  tipoComprobante: TipoComprobante;
   metodoPago: string;
   pagos?: PagoVenta[] | null;
   delivery?: boolean;

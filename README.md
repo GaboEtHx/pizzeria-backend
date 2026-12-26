@@ -91,6 +91,12 @@ salvo `POST /auth/login` y `GET /carta`.
 - Al cerrar la caja se guarda una foto del stock. Si se corrige un día pasado, hay que reabrir y cerrar también los siguientes.
 - Vender sin stock no se bloquea: el faltante aparece en rojo y al día siguiente pasa 0.
 
+## Pago y edición de ventas
+- Una venta nace **pendiente de pago** (`monto_pagado = 0`). `POST /ventas/:id/cobro` cobra el saldo con uno o varios métodos y `DELETE /ventas/:id/cobro` lo deshace.
+- `PUT /ventas/:id` cambia el pedido con el mismo número, mientras la caja del día esté abierta y no se haya enviado a SUNAT. Si ya había pagado, queda pendiente solo la diferencia. Responde qué se agregó y qué se quitó, para el ticket de cocina.
+- Tipos: `boleta`, `factura` y `simple` (pedido simple: solo nombre de referencia, serie `P001`, `sunat_estado = NO_APLICA`).
+- `metodo_pago` y `pagos_json` siempre suman el total; de ahí sale el cierre.
+
 ## Pedidos del mozo
 - Estados: `tomado` → `enviado` → `en_caja`. Caja puede devolverlo (vuelve a `tomado` con el motivo) y el mozo puede cancelarlo mientras no lo envíe.
 - Al aceptarlo se crea la venta con el mismo id del pedido y `ventas.mozo` = nombre del mozo. Las ventas hechas en caja tienen `mozo` vacío.

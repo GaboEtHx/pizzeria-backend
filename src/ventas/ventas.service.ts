@@ -1,14 +1,29 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, IsNull, Not, Repository } from 'typeorm';
+import { EntityManager, In, IsNull, Not, Repository } from 'typeorm';
 import { randomUUID as uuid } from 'crypto';
-import { Venta, VentaItem } from './venta.entity';
+import { PagoVenta, Venta, VentaItem } from './venta.entity';
+import { cobrosDe, comoPago, saldoDe, sumar } from './cobros';
+import { Pedido } from '../pedidos/pedido.entity';
 import { Producto } from '../catalogo/producto.entity';
 import { CreateVentaDto } from './dto/venta.dto';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { JornadasService } from '../jornadas/jornadas.service';
 import { fechaLima, redondear } from '../common/fecha-lima';
 import { ConfigService as PizzeriaConfigService } from '../config/config.service';
+
+/** Qué se agregó y qué se quitó, para que la cocina no repita lo que ya preparó. */
+function diferencia(antes: VentaItem[], ahora: VentaItem[]) {
+  const cuantos = (lista: VentaItem[], id: string) => lista.filter((i) => i.productId === id).reduce((s, i) => s + i.cantidad, 0);
+  const falta = (a: VentaItem[], b: VentaItem[]) => {
+    const vistos = new Set<string>();
+    return a
+      .filter((i) => !vistos.has(i.productId) && vistos.add(i.productId))
+      .map((i) => ({ ...i, cantidad: cuantos(a, i.productId) - cuantos(b, i.productId) }))
+      .filter((i) => i.cantidad > 0);
+  };
+  return { agregados: falta(ahora, antes), quitados: falta(antes, ahora) };
+}
 
 @Injectable()
 export class VentasService {
@@ -48,6 +63,7 @@ export class VentasService {
     if (dto.tipoComprobante === 'factura' && (!/^\d{11}$/.test(dto.clienteDocumento || '') || !dto.clienteNombre?.trim())) {
       throw new BadRequestException('La factura necesita un RUC de 11 dígitos y la razón social');
     }
+    if (dto.tipoComprobante === 'simple' && !dto.clienteNombre?.trim()) throw new BadRequestException('El pedido simple necesita un nombre de referencia');
     return { items, total, pagos, costoDelivery };
   }
 
@@ -81,10 +97,11 @@ export class VentasService {
       mozo: pedido?.mozo ?? null,
       origen: pedido?.origen ?? null,
       mesa: (dto.mesa ?? pedido?.mesa) || null,
-      sunatEstado: 'PENDIENTE',
+      sunatEstado: dto.tipoComprobante === 'simple' ? 'NO_APLICA' : 'PENDIENTE',
       items,
       pagos,
       total,
+      montoPagado: 0, // pendiente de pago hasta que lo marquen
       igv: Number(sistema.igv ?? 18),
     });
     await this.repo.save(venta);
@@ -117,6 +134,75 @@ export class VentasService {
       throw new BadRequestException(`Los pagos suman ${suma.toFixed(2)} y el total es ${total.toFixed(2)}`);
     }
     return pagos.map((p) => ({ metodo: p.metodo, monto: redondear(p.monto) }));
+  }
+
+  /** Venta que todavía se puede tocar, bloqueada mientras dure el cambio. */
+  private async cambiar<T>(id: string, hacer: (v: Venta, guardar: (c: Partial<Venta>) => Promise<unknown>, trx: EntityManager) => Promise<T>) {
+    const r = await this.repo.manager.transaction(async (trx) => {
+      const v = await trx.findOne(Venta, { where: { id }, lock: { mode: 'pessimistic_write' } });
+      if (!v || v.anuladaAt) throw new ConflictException('La venta no existe o está anulada');
+      await this.jornadas.exigirAbierta(fechaLima(v.createdAt));
+      const extra = await hacer(v, (c) => trx.update(Venta, { id }, c as any), trx);
+      return { ok: true, venta: await trx.findOneOrFail(Venta, { where: { id } }), ...extra };
+    });
+    this.realtime.broadcast('venta_actualizada', { id });
+    return r;
+  }
+
+  /**
+   * Cambia lo que se pidió, con el mismo número de comprobante. Lo ya cobrado se respeta:
+   * si se agrega algo, queda pendiente solo la diferencia.
+   */
+  editar(id: string, dto: CreateVentaDto, usuario: string) {
+    return this.cambiar(id, async (v, guardar, trx) => {
+      if (!['PENDIENTE', 'NO_APLICA'].includes(v.sunatEstado)) throw new BadRequestException('Este comprobante ya se envió a SUNAT y no se puede editar');
+      // El tipo no cambia, porque el número es de su serie. El pago se confirma al cobrar
+      const { items, total, costoDelivery } = await this.revisar({ ...dto, tipoComprobante: v.tipoComprobante, metodoPago: 'efectivo', pagos: undefined });
+      const cobrado = cobrosDe(v);
+      const saldo = redondear(total - sumar(cobrado));
+      if (saldo < 0) {
+        throw new BadRequestException(`El cliente ya pagó ${sumar(cobrado).toFixed(2)} y el nuevo total es ${total.toFixed(2)}. Quita primero la marca de pagado, devuelve la diferencia y vuelve a cobrar`);
+      }
+      const previsto = v.metodoPago === 'mixto' ? 'efectivo' : v.metodoPago;
+      const { metodoPago, pagos } = comoPago([...cobrado, { metodo: previsto, monto: saldo }]);
+      await guardar({
+        items,
+        total,
+        costoDelivery,
+        metodoPago,
+        pagos,
+        cobros: cobrado.length ? cobrado : null,
+        montoPagado: sumar(cobrado),
+        ...(saldo > 0 && { pagadoAt: null, pagadoPor: null }),
+        delivery: !!dto.delivery,
+        deliveryDireccion: (dto.deliveryDireccion ?? null) as string,
+        deliveryContacto: (dto.deliveryContacto ?? null) as string,
+        clienteDocumento: (dto.clienteDocumento ?? null) as string,
+        clienteNombre: (dto.clienteNombre ?? null) as string,
+        mesa: dto.mesa || null,
+        editadaAt: new Date(),
+        editadaPor: usuario,
+      });
+      // Si nació de un mozo, que él también vea el pedido como quedó
+      await trx.update(Pedido, { id }, { items, total, mesa: dto.mesa || null });
+      return { cambios: diferencia(v.items, items) };
+    });
+  }
+
+  /** Cobra lo que falta. */
+  cobrar(id: string, pagos: PagoVenta[], usuario: string) {
+    return this.cambiar(id, async (v, guardar) => {
+      const saldo = saldoDe(v);
+      if (saldo <= 0) throw new ConflictException('Esta venta ya está pagada');
+      if (sumar(pagos) !== saldo) throw new BadRequestException(`Falta cobrar ${saldo.toFixed(2)} y los montos suman ${sumar(pagos).toFixed(2)}. Revisa la venta`);
+      const pago = comoPago([...cobrosDe(v), ...pagos]);
+      await guardar({ cobros: pago.lista, montoPagado: v.total, metodoPago: pago.metodoPago, pagos: pago.pagos, pagadoAt: new Date(), pagadoPor: usuario });
+    });
+  }
+
+  /** Vuelve a "pendiente de pago" (se marcó por error o hay que devolver). */
+  quitarCobro(id: string) {
+    return this.cambiar(id, (_v, guardar) => guardar({ cobros: null, montoPagado: 0, pagadoAt: null, pagadoPor: null }).then(() => undefined));
   }
 
   /** Marca que el delivery salió del local. Dos clics a la vez avisan una sola vez. */

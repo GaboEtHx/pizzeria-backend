@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { And, IsNull, LessThan, MoreThanOrEqual, Repository } from 'typeorm';
 import { Jornada } from './jornada.entity';
 import { Venta } from '../ventas/venta.entity';
+import { saldoDe } from '../ventas/cobros';
 import { Gasto } from '../gastos/gasto.entity';
 import { CerrarJornadaDto, IngresoDto } from './dto/jornada.dto';
 import { StockService } from './stock.service';
@@ -41,11 +42,15 @@ export class JornadasService {
       const pagos = v.pagos?.length ? v.pagos : [{ metodo: v.metodoPago, monto: v.total }];
       for (const p of pagos) porMetodo[p.metodo] = redondear((porMetodo[p.metodo] || 0) + p.monto);
     }
+    const porCobrar = ventas.filter((v) => saldoDe(v) > 0);
     return {
       cantidadVentas: ventas.length,
       totalVentas: redondear(ventas.reduce((s, v) => s + v.total, 0)),
       /** Parte de totalVentas que se cobró por llevar pedidos */
       totalDelivery: redondear(ventas.reduce((s, v) => s + (v.costoDelivery || 0), 0)),
+      /** Vendido que todavía no se marca como pagado */
+      cantidadPendientes: porCobrar.length,
+      totalPendiente: redondear(porCobrar.reduce((s, v) => s + saldoDe(v), 0)),
       porMetodo,
       cantidadGastos: gastos.length,
       totalGastos: redondear(gastos.reduce((s, g) => s + g.monto, 0)),
