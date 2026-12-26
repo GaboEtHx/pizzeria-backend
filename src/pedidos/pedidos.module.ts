@@ -11,5 +11,6 @@ import { PedidosService } from './pedidos.service';
   imports: [TypeOrmModule.forFeature([Pedido]), VentasModule, JornadasModule, RealtimeModule],
   controllers: [PedidosController],
   providers: [PedidosService],
+  exports: [PedidosService],
 })
 export class PedidosModule {}

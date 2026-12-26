@@ -7,6 +7,7 @@ import { Categoria } from './catalogo/categoria.entity';
 import { Producto } from './catalogo/producto.entity';
 import { Venta } from './ventas/venta.entity';
 import { Pedido } from './pedidos/pedido.entity';
+import { TelegramChat } from './telegram/telegram-chat.entity';
 import { Gasto } from './gastos/gasto.entity';
 import { Jornada } from './jornadas/jornada.entity';
 import { StockIngreso } from './jornadas/stock-ingreso.entity';
@@ -18,6 +19,7 @@ import { UsuariosModule } from './usuarios/usuarios.module';
 import { CatalogoModule } from './catalogo/catalogo.module';
 import { VentasModule } from './ventas/ventas.module';
 import { PedidosModule } from './pedidos/pedidos.module';
+import { TelegramModule } from './telegram/telegram.module';
 import { GastosModule } from './gastos/gastos.module';
 import { JornadasModule } from './jornadas/jornadas.module';
 import { ConfigModule as PizzeriaConfigModule } from './config/config.module';
@@ -40,7 +42,7 @@ import { seguridadMysql, validarEnv } from './common/env';
         username: config.get<string>('DB_USERNAME', 'pizzeria'),
         password: config.get<string>('DB_PASSWORD', ''),
         database: config.get<string>('DB_DATABASE', 'pizzeria_gabriel'),
-        entities: [Usuario, Categoria, Producto, Venta, Pedido, Gasto, Jornada, StockIngreso, Configuracion, ApiToken, ClienteCache],
+        entities: [Usuario, Categoria, Producto, Venta, Pedido, TelegramChat, Gasto, Jornada, StockIngreso, Configuracion, ApiToken, ClienteCache],
         // Las tablas solo cambian con migraciones revisadas (src/database/migrations).
         // No volver a activar synchronize: puede borrar columnas con datos.
         synchronize: false,
@@ -55,6 +57,7 @@ import { seguridadMysql, validarEnv } from './common/env';
     CatalogoModule,
     VentasModule,
     PedidosModule,
+    TelegramModule,
     GastosModule,
     JornadasModule,
     PizzeriaConfigModule,

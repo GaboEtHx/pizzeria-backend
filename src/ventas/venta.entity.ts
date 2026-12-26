@@ -61,6 +61,10 @@ export class Venta {
   @Column('varchar', { length: 150, nullable: true })
   mozo?: string | null;
 
+  /** 'whatsapp' si llegó por el bot. Vacío: mozo o caja, según `mozo`. */
+  @Column('varchar', { length: 20, nullable: true })
+  origen?: string | null;
+
   /** Mesa o referencia para la cocina, p. ej. "Mesa 4". */
   @Column('varchar', { length: 60, nullable: true })
   mesa?: string | null;

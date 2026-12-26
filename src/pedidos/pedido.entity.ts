@@ -36,6 +36,10 @@ export class Pedido {
   @Column('varchar', { length: 150 })
   mozo: string;
 
+  /** 'whatsapp' si lo mandó el bot. Vacío si se tomó en el sistema. */
+  @Column('varchar', { length: 20, nullable: true })
+  origen: string | null;
+
   @Column('simple-json', { name: 'datos_json' })
   datos: DatosPedido;
 

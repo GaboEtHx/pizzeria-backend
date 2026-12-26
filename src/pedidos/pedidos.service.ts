@@ -11,14 +11,31 @@ import { VentasService } from '../ventas/ventas.service';
 import { GuardarPedidoDto } from './dto/pedido.dto';
 import { EstadoPedido, Pedido } from './pedido.entity';
 
+/** Lo que decidió caja sobre un pedido, para avisar a quien lo mandó. */
+export interface Resolucion {
+  origen: string | null;
+  mozoId: string;
+  cliente: string;
+  comprobante?: string;
+  total?: number;
+  costoDelivery?: number | null;
+  motivo?: string;
+}
+
 @Injectable()
 export class PedidosService {
+  private oyente: (r: Resolucion) => void = () => {};
+
   constructor(
     @InjectRepository(Pedido) private repo: Repository<Pedido>,
     private ventas: VentasService,
     private jornadas: JornadasService,
     private realtime: RealtimeGateway,
   ) {}
+
+  alResolver(oyente: (r: Resolucion) => void) {
+    this.oyente = oyente;
+  }
 
   /** Los del mozo: todos los de hoy y los de antes que quedaron sin terminar. */
   mios(mozoId: string) {
@@ -37,8 +54,8 @@ export class PedidosService {
     return this.repo.find({ where: { estado: 'enviado' }, order: { enviadoAt: 'ASC' } });
   }
 
-  async crear(dto: GuardarPedidoDto, user: JwtPayloadUser) {
-    const pedido = this.repo.create({ id: uuid(), mozoId: user.sub, mozo: user.nombre, ...(await this.contenido(dto)) });
+  async crear(dto: GuardarPedidoDto, user: JwtPayloadUser, extra?: { id: string; origen: string }) {
+    const pedido = this.repo.create({ id: extra?.id ?? uuid(), origen: extra?.origen ?? null, mozoId: user.sub, mozo: user.nombre, ...(await this.contenido(dto)) });
     await this.repo.save(pedido);
     this.avisar(pedido.id);
     return { ok: true, pedido };
@@ -66,8 +83,13 @@ export class PedidosService {
     return { ok: true };
   }
 
+  /** El del mozo vuelve a su lista para corregirlo. El de WhatsApp se cancela: se corrige el mensaje y se pega otra vez. */
   async devolver(id: string, motivo: string) {
-    await this.cambiar(id, 'enviado', { estado: 'tomado', enviadoAt: null, motivoDevolucion: motivo });
+    const pedido = await this.repo.findOne({ where: { id } });
+    if (!pedido) throw this.yaCambio();
+    const estado = pedido.origen === 'whatsapp' ? 'cancelado' : 'tomado';
+    await this.cambiar(id, 'enviado', { estado, enviadoAt: null, motivoDevolucion: motivo });
+    this.oyente({ origen: pedido.origen, mozoId: pedido.mozoId, cliente: pedido.datos.clienteNombre || '', motivo });
     return { ok: true };
   }
 
@@ -76,14 +98,16 @@ export class PedidosService {
    * del pedido, así dos clics o dos cajas a la vez nunca lo registran dos veces.
    */
   async aceptar(id: string, dto: CreateVentaDto, cajero: string) {
-    const res = await this.repo.manager.transaction(async (trx) => {
+    const { res, pedido } = await this.repo.manager.transaction(async (trx) => {
       const pedido = await trx.findOne(Pedido, { where: { id }, lock: { mode: 'pessimistic_write' } });
       if (pedido?.estado !== 'enviado') throw this.yaCambio();
-      const venta = await this.ventas.add(dto, cajero, { id, mozo: pedido.mozo, mesa: pedido.mesa });
+      const venta = await this.ventas.add(dto, cajero, { id, mozo: pedido.mozo, mesa: pedido.mesa, origen: pedido.origen });
       await trx.update(Pedido, { id }, { estado: 'en_caja', aceptadoAt: new Date() });
-      return venta;
+      return { res: venta, pedido };
     });
     this.avisar(id);
+    const { venta } = res;
+    this.oyente({ origen: pedido.origen, mozoId: pedido.mozoId, cliente: venta.clienteNombre || '', comprobante: venta.numeroComprobante, total: venta.total, costoDelivery: venta.costoDelivery });
     return res;
   }
 

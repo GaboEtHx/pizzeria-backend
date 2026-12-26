@@ -72,6 +72,7 @@ salvo `POST /auth/login` y `GET /carta`.
 - `GET/POST /ventas` (todos menos el mozo) · `GET /ventas/anuladas` y `POST /ventas/:id/anular` (jefe/admin)
 - `GET /pedidos/mios`, `POST /pedidos`, `PUT /pedidos/:id`, `POST /pedidos/:id/{enviar,recuperar,cancelar}` (mozo, solo los suyos)
 - `GET /pedidos/pendientes`, `POST /pedidos/:id/{aceptar,devolver}` (cajero, jefe, admin)
+- `GET /telegram/estado`, `POST /telegram/codigo`, `DELETE /telegram/conexion` (todos) y `POST /telegram/webhook` (solo Telegram)
 - `GET/POST/PUT/DELETE /gastos` (todos menos el mozo)
 - `GET /carta` (pública, sin sesión: categorías y precios para la página web)
 - `GET /jornadas` (historial) · `GET /jornadas/:fecha` (totales y stock del día); solo jefe/admin
@@ -95,6 +96,12 @@ salvo `POST /auth/login` y `GET /carta`.
 - Al aceptarlo se crea la venta con el mismo id del pedido y `ventas.mozo` = nombre del mozo. Las ventas hechas en caja tienen `mozo` vacío.
 - El pedido no usa número de boleta ni descuenta stock: eso ocurre recién al aceptarlo.
 - Si se limpian las ventas de prueba, hay que vaciar también `pedidos`.
+
+## Bot de Telegram (pedidos de WhatsApp)
+- `src/telegram/`. El personal pega el mensaje que llenó el cliente, el bot lo lee (`leer-pedido.ts`), pregunta lo dudoso y, al confirmar, crea un pedido `enviado` con `origen = 'whatsapp'`.
+- Se enciende con la variable `TELEGRAM_BOT_TOKEN` (la da @BotFather). Usa `RAILWAY_PUBLIC_DOMAIN`, que Railway ya define, para recibir los mensajes. Sin la clave, el bot queda apagado y lo demás funciona igual.
+- Solo responde a Telegrams conectados desde el sistema (ícono del avión de papel). Si se desactiva al usuario, su Telegram deja de funcionar.
+- Al limpiar las ventas de prueba no hace falta tocar `telegram_chats`.
 
 ## Pendiente / fuera de alcance de esta primera versión
 Estas funciones del sistema original son específicas de Windows/escritorio y no
