@@ -5,7 +5,7 @@ import { IsNull, Repository } from 'typeorm';
 import { Producto } from '../catalogo/producto.entity';
 import { redondear } from '../common/fecha-lima';
 import { PedidosService } from '../pedidos/pedidos.service';
-import { Usuario } from '../usuarios/usuario.entity';
+import { puedeUsarBot, Usuario } from '../usuarios/usuario.entity';
 import { celularPeru, enlaceWhatsapp, textoSalida } from '../common/whatsapp';
 import { Venta } from '../ventas/venta.entity';
 import { VentasService } from '../ventas/ventas.service';
@@ -16,7 +16,7 @@ type Botones = ({ text: string; callback_data: string } | { text: string; url: s
 
 const MINUTOS_CODIGO = 15;
 const AYUDA = 'Pega aquí el mensaje que llenó el cliente en WhatsApp y lo mando a caja.\n\n/plantilla te da el mensaje para enviarle al cliente.';
-const SIN_PERMISO = 'Este bot es solo para el personal de Pizzería Gabriel.\n\nEntra al sistema, pulsa el ícono del avión de papel (arriba) y conecta tu Telegram.';
+const SIN_PERMISO = 'Este bot es solo para el personal autorizado de Pizzería Gabriel.\n\nPide al administrador que te autorice. Luego entra al sistema, pulsa el ícono del avión de papel (arriba) y conecta tu Telegram.';
 
 @Injectable()
 export class TelegramService implements OnApplicationBootstrap {
@@ -84,7 +84,7 @@ export class TelegramService implements OnApplicationBootstrap {
   // ── Desde el sistema: conectar el Telegram de un usuario ──
 
   async estado(usuarioId: string) {
-    return { activo: !!this.bot, bot: this.bot, conectados: await this.chats.count({ where: { usuarioId } }), plantilla: PLANTILLA };
+    return { activo: !!this.bot, autorizado: !!(await this.autorizado(usuarioId)), bot: this.bot, conectados: await this.chats.count({ where: { usuarioId } }), plantilla: PLANTILLA };
   }
 
   crearCodigo(usuarioId: string) {
@@ -125,9 +125,19 @@ export class TelegramService implements OnApplicationBootstrap {
     }
   }
 
+  private async autorizado(usuarioId: string) {
+    const u = await this.usuarios.findOne({ where: { id: usuarioId } });
+    return u && puedeUsarBot(u) ? u : null;
+  }
+
+  /** Sin autorización tampoco recibe avisos, que llevan datos de clientes. */
+  private async chatsDe(usuarioId: string) {
+    return (await this.autorizado(usuarioId)) ? this.chats.find({ where: { usuarioId } }) : [];
+  }
+
   private async quien(chatId: string) {
     const chat = await this.chats.findOne({ where: { chatId } });
-    const usuario = chat && (await this.usuarios.findOne({ where: { id: chat.usuarioId, activo: true } }));
+    const usuario = chat && (await this.autorizado(chat.usuarioId));
     return usuario ? { chat, usuario } : null;
   }
 
@@ -160,7 +170,7 @@ export class TelegramService implements OnApplicationBootstrap {
   private async vincular(chatId: string, codigo: string) {
     const d = this.codigos.get(codigo);
     this.codigos.delete(codigo);
-    const usuario = d && d.vence > Date.now() && (await this.usuarios.findOne({ where: { id: d.usuarioId, activo: true } }));
+    const usuario = d && d.vence > Date.now() && (await this.autorizado(d.usuarioId));
     if (!usuario) return this.decir(chatId, 'Ese código ya venció o ya se usó. Pide uno nuevo en el sistema.');
     await this.chats.save({ chatId, usuarioId: usuario.id, borradorId: null, borrador: null });
     return this.decir(chatId, `✅ Listo, ${usuario.nombre}. Tu Telegram quedó conectado.\n\n${AYUDA}`);
@@ -287,7 +297,7 @@ export class TelegramService implements OnApplicationBootstrap {
   private async avisarSalida(v: Venta): Promise<boolean> {
     if (v.origen !== 'whatsapp' || !this.bot) return false;
     const usuarioId = await this.pedidos.autorDe(v.id);
-    const chats = usuarioId ? await this.chats.find({ where: { usuarioId } }) : [];
+    const chats = usuarioId ? await this.chatsDe(usuarioId) : [];
     const celular = celularPeru(v.deliveryContacto);
     const paraCliente = textoSalida(v);
     let avisado = false;
@@ -315,7 +325,7 @@ export class TelegramService implements OnApplicationBootstrap {
       const texto = p.comprobante
         ? `👨‍🍳 Pedido de ${quien} aceptado: ${p.comprobante}\nTotal a cobrar: S/ ${p.total!.toFixed(2)}${p.costoDelivery ? ` (incluye S/ ${p.costoDelivery.toFixed(2)} de delivery)` : ''}`
         : `↩️ Caja rechazó el pedido de ${quien}: ${p.motivo}\n\nCorrige el mensaje y pégalo otra vez.`;
-      for (const { chatId } of await this.chats.find({ where: { usuarioId: p.mozoId } })) await this.decir(chatId, texto);
+      for (const { chatId } of await this.chatsDe(p.mozoId)) await this.decir(chatId, texto);
     } catch (e) {
       this.log.error((e as Error).message);
     }

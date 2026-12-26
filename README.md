@@ -101,7 +101,7 @@ salvo `POST /auth/login` y `GET /carta`.
 - `src/telegram/`. El personal pega el mensaje que llenó el cliente, el bot lo lee (`leer-pedido.ts`), pregunta lo dudoso y, al confirmar, crea un pedido `enviado` con `origen = 'whatsapp'`.
 - Se enciende con la variable `TELEGRAM_BOT_TOKEN` (la da @BotFather). Usa `RAILWAY_PUBLIC_DOMAIN`, que Railway ya define, para recibir los mensajes. Sin la clave, el bot queda apagado y lo demás funciona igual.
 - En delivery pide el celular del cliente si falta. Al marcar **Salió del local** (`POST /ventas/:id/salio`), manda a quien pasó el pedido un botón que abre el WhatsApp del cliente con el mensaje escrito.
-- Solo responde a Telegrams conectados desde el sistema (ícono del avión de papel). Si se desactiva al usuario, su Telegram deja de funcionar.
+- Solo responde a Telegrams conectados desde el sistema (ícono del avión de papel). El administrador autoriza a cada cajero o mozo en Usuarios (`usuarios.bot_pedidos`); jefe y admin no lo necesitan. Si se desactiva al usuario, su Telegram deja de funcionar.
 - Al limpiar las ventas de prueba no hace falta tocar `telegram_chats`.
 
 ## Pendiente / fuera de alcance de esta primera versión

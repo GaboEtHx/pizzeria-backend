@@ -56,6 +56,7 @@ export class UsuariosService {
       if (user.activo && !dto.activo) user.sesionVersion++;
       user.activo = dto.activo;
     }
+    if (dto.botPedidos !== undefined) user.botPedidos = dto.botPedidos;
     if (dto.password) {
       user.sesionVersion++;
       user.password = await bcrypt.hash(dto.password, 12);

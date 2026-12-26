@@ -41,6 +41,10 @@ export class UpdateUsuarioDto {
   activo?: boolean;
 
   @IsOptional()
+  @IsBoolean()
+  botPedidos?: boolean;
+
+  @IsOptional()
   @IsString()
   @MinLength(CLAVE_MIN, msgMin)
   @MaxLength(CLAVE_MAX, msgMax)

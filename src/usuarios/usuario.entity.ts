@@ -21,6 +21,10 @@ export class Usuario {
   @Column('boolean', { default: true })
   activo: boolean;
 
+  /** Autorizado por el administrador a pasar pedidos por el bot (cajeros y mozos). */
+  @Column('boolean', { name: 'bot_pedidos', default: false })
+  botPedidos: boolean;
+
   /** Sube al cambiar la clave o desactivar al usuario; invalida las sesiones abiertas. */
   @Column('int', { name: 'sesion_version', default: 0 })
   sesionVersion: number;
@@ -31,3 +35,6 @@ export class Usuario {
   @UpdateDateColumn({ type: 'datetime' })
   updatedAt: Date;
 }
+
+/** El jefe y el administrador no necesitan autorización. */
+export const puedeUsarBot = (u: Usuario) => u.activo && (u.botPedidos || u.rol === Rol.ADMIN || u.rol === Rol.JEFE);

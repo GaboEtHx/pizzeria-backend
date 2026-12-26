@@ -25,7 +25,9 @@ export class TelegramController {
   @Post('codigo')
   @UseGuards(JwtAuthGuard)
   async codigo(@CurrentUser() user: JwtPayloadUser) {
-    if (!(await this.telegram.estado(user.sub)).activo) throw new ServiceUnavailableException('El bot todavía no está activo');
+    const { activo, autorizado } = await this.telegram.estado(user.sub);
+    if (!autorizado) throw new ForbiddenException('El administrador debe autorizarte a usar el bot');
+    if (!activo) throw new ServiceUnavailableException('El bot todavía no está activo');
     return this.telegram.crearCodigo(user.sub);
   }
 
