@@ -32,7 +32,8 @@ export class VentasService {
   /** Comprueba lo que llega del navegador contra la carta. No guarda nada. */
   async revisar(dto: CreateVentaDto) {
     const items = await this.itemsDesdeCarta(dto);
-    const total = redondear(items.reduce((s, i) => s + i.precio * i.cantidad, 0));
+    const costoDelivery = dto.delivery ? (dto.costoDelivery ?? null) : null;
+    const total = redondear(items.reduce((s, i) => s + i.precio * i.cantidad, costoDelivery || 0));
     if (Math.abs(total - dto.total) > 0.005) {
       throw new ConflictException(`Los precios de la carta cambiaron: el total ahora es ${total.toFixed(2)}. Recarga la página y revisa el pedido`);
     }
@@ -40,7 +41,7 @@ export class VentasService {
     if (dto.tipoComprobante === 'factura' && (!/^\d{11}$/.test(dto.clienteDocumento || '') || !dto.clienteNombre?.trim())) {
       throw new BadRequestException('La factura necesita un RUC de 11 dígitos y la razón social');
     }
-    return { items, total, pagos };
+    return { items, total, pagos, costoDelivery };
   }
 
   /** `pedido`: viene de un mozo. La venta toma el id del pedido para no registrarlo dos veces. */
@@ -49,7 +50,7 @@ export class VentasService {
     await this.jornadas.exigirAbierta(fechaLima());
     const previa = pedido && (await this.repo.findOne({ where: { id: pedido.id } }));
     if (previa) return { ok: true, id: previa.id, numeroComprobante: previa.numeroComprobante, venta: previa };
-    const { items, total, pagos } = await this.revisar(dto);
+    const { items, total, pagos, costoDelivery } = await this.revisar(dto);
     const sistema = await this.pizzeriaConfig.get('sistema');
 
     // Correlativo atómico de boleta/factura (igual que ConfigDB.next_correlativo en Python)
@@ -61,6 +62,7 @@ export class VentasService {
       tipoComprobante: dto.tipoComprobante,
       metodoPago: dto.metodoPago,
       delivery: !!dto.delivery,
+      costoDelivery,
       deliveryDireccion: dto.deliveryDireccion,
       deliveryReferencia: dto.deliveryReferencia,
       deliveryContacto: dto.deliveryContacto,

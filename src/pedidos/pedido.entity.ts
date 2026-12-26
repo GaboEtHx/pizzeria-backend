@@ -10,6 +10,8 @@ export interface DatosPedido {
   metodoPago: string;
   pagos?: PagoVenta[] | null;
   delivery?: boolean;
+  /** null: el mozo no lo sabía, lo pone caja */
+  costoDelivery?: number | null;
   deliveryDireccion?: string;
   deliveryContacto?: string;
   clienteDocumento?: string;

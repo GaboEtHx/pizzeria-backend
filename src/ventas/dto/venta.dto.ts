@@ -42,6 +42,8 @@ export class CreateVentaDto {
   pagos?: PagoVentaDto[];
 
   @IsOptional() @IsBoolean() delivery?: boolean;
+  /** Se suma al total. Solo cuenta si `delivery` es true. */
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(500) costoDelivery?: number;
   @IsOptional() @IsString() @MaxLength(300) deliveryDireccion?: string;
   @IsOptional() @IsString() @MaxLength(300) deliveryReferencia?: string;
   @IsOptional() @IsString() @MaxLength(100) deliveryContacto?: string;

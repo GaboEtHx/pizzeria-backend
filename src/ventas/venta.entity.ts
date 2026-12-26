@@ -75,6 +75,10 @@ export class Venta {
   @Column('simple-json', { name: 'pagos_json', nullable: true })
   pagos?: PagoVenta[] | null;
 
+  /** Lo que se cobró por llevarlo. Ya está sumado en `total`. */
+  @Column('double', { name: 'costo_delivery', nullable: true })
+  costoDelivery?: number | null;
+
   @Column('double')
   total: number;
 

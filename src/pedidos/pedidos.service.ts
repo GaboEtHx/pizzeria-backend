@@ -89,11 +89,11 @@ export class PedidosService {
 
   private async contenido(dto: GuardarPedidoDto) {
     await this.jornadas.exigirAbierta(fechaLima());
-    const { items, total, pagos } = await this.ventas.revisar(dto);
+    const { items, total, pagos, costoDelivery } = await this.ventas.revisar(dto);
     const { tipoComprobante, metodoPago, delivery, deliveryDireccion, deliveryContacto, clienteDocumento, clienteNombre } = dto;
     return {
       mesa: dto.mesa || null,
-      datos: { tipoComprobante, metodoPago, pagos, delivery: !!delivery, deliveryDireccion, deliveryContacto, clienteDocumento, clienteNombre },
+      datos: { tipoComprobante, metodoPago, pagos, delivery: !!delivery, costoDelivery, deliveryDireccion, deliveryContacto, clienteDocumento, clienteNombre },
       items,
       total,
       estado: (dto.enviar ? 'enviado' : 'tomado') as EstadoPedido,

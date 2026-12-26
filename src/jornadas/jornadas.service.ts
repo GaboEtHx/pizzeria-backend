@@ -44,6 +44,8 @@ export class JornadasService {
     return {
       cantidadVentas: ventas.length,
       totalVentas: redondear(ventas.reduce((s, v) => s + v.total, 0)),
+      /** Parte de totalVentas que se cobró por llevar pedidos */
+      totalDelivery: redondear(ventas.reduce((s, v) => s + (v.costoDelivery || 0), 0)),
       porMetodo,
       cantidadGastos: gastos.length,
       totalGastos: redondear(gastos.reduce((s, g) => s + g.monto, 0)),
