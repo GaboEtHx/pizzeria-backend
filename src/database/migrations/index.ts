@@ -6,6 +6,7 @@ import { PedidosMozo1798286400000 } from './1798286400000-PedidosMozo';
 import { MesaEnVentas1798318800000 } from './1798318800000-MesaEnVentas';
 import { CostoDelivery1798347600000 } from './1798347600000-CostoDelivery';
 import { PedidosWhatsapp1798350000000 } from './1798350000000-PedidosWhatsapp';
+import { SalidaDelivery1798353600000 } from './1798353600000-SalidaDelivery';
 
 /** Para cambiar las tablas: crea una migración nueva y agrégala al final. No edites las anteriores. */
 export const MIGRACIONES = [
@@ -17,4 +18,5 @@ export const MIGRACIONES = [
   MesaEnVentas1798318800000,
   CostoDelivery1798347600000,
   PedidosWhatsapp1798350000000,
+  SalidaDelivery1798353600000,
 ];

@@ -37,6 +37,11 @@ export class PedidosService {
     this.oyente = oyente;
   }
 
+  /** Quién tomó el pedido del que nació una venta. */
+  async autorDe(ventaId: string) {
+    return (await this.repo.findOne({ where: { id: ventaId } }))?.mozoId ?? null;
+  }
+
   /** Los del mozo: todos los de hoy y los de antes que quedaron sin terminar. */
   mios(mozoId: string) {
     const { desde } = rangoDiaLima(fechaLima());

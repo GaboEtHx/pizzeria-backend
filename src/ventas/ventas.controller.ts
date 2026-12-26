@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -27,6 +27,12 @@ export class VentasController {
   @Post()
   add(@Body() dto: CreateVentaDto, @CurrentUser() user: JwtPayloadUser) {
     return this.ventas.add(dto, user.username);
+  }
+
+  @Post(':id/salio')
+  @HttpCode(200)
+  salio(@Param('id') id: string, @CurrentUser() user: JwtPayloadUser) {
+    return this.ventas.salio(id, user.username);
   }
 
   @Post(':id/anular')

@@ -1,3 +1,5 @@
+import { celularPeru } from '../common/whatsapp';
+
 /** Convierte el mensaje que llenó el cliente en un pedido. Sin base de datos ni red: solo texto. */
 
 /** El ejemplo va en el título, no como línea: si el cliente no lo borra, no se pide nada de más. */
@@ -7,7 +9,7 @@ Pedido (ejemplo 2 Americana Grande):
 
 Dirección: 
 Referencia: 
-Teléfono: 
+Celular: 
 Pago: 
 Nota: `;
 
@@ -29,7 +31,10 @@ export interface Borrador {
   nombre: string;
   documento: string;
   direccion: string;
+  /** Celular de 9 dígitos si se pudo leer; si no, lo que escribió el cliente */
   telefono: string;
+  /** Quien atiende decidió enviarlo sin celular */
+  sinCelular?: boolean;
   metodoPago: string;
   nota: string;
   lineas: LineaPedido[];
@@ -200,7 +205,7 @@ export function leerPedido(mensaje: string, carta: ProductoCarta[]): Borrador | 
     nombre: uno('nombre', 200),
     documento,
     direccion,
-    telefono: uno('telefono', 60),
+    telefono: celularPeru(uno('telefono', 60)) || uno('telefono', 60),
     metodoPago: pago.length === 1 ? pago[0] : 'efectivo',
     nota: uno('nota', 60),
     lineas,

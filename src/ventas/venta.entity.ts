@@ -90,6 +90,13 @@ export class Venta {
   @Column('double', { nullable: true })
   igv?: number | null;
 
+  /** Cuándo salió del local el delivery. */
+  @Column('datetime', { name: 'salio_at', precision: 6, nullable: true })
+  salioAt?: Date | null;
+
+  @Column('varchar', { length: 150, name: 'salio_por', nullable: true })
+  salioPor?: string | null;
+
   /** Una venta no se borra: se anula y queda quién, cuándo y por qué. */
   @Column('datetime', { name: 'anulada_at', precision: 6, nullable: true })
   anuladaAt?: Date | null;

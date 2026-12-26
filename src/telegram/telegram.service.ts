@@ -6,10 +6,13 @@ import { Producto } from '../catalogo/producto.entity';
 import { redondear } from '../common/fecha-lima';
 import { PedidosService } from '../pedidos/pedidos.service';
 import { Usuario } from '../usuarios/usuario.entity';
+import { celularPeru, enlaceWhatsapp, textoSalida } from '../common/whatsapp';
+import { Venta } from '../ventas/venta.entity';
+import { VentasService } from '../ventas/ventas.service';
 import { Borrador, leerPedido, PLANTILLA, ProductoCarta } from './leer-pedido';
 import { TelegramChat } from './telegram-chat.entity';
 
-type Botones = { text: string; callback_data: string }[][];
+type Botones = ({ text: string; callback_data: string } | { text: string; url: string })[][];
 
 const MINUTOS_CODIGO = 15;
 const AYUDA = 'Pega aquí el mensaje que llenó el cliente en WhatsApp y lo mando a caja.\n\n/plantilla te da el mensaje para enviarle al cliente.';
@@ -30,12 +33,14 @@ export class TelegramService implements OnApplicationBootstrap {
     @InjectRepository(Usuario) private usuarios: Repository<Usuario>,
     @InjectRepository(Producto) private productos: Repository<Producto>,
     private pedidos: PedidosService,
+    private ventas: VentasService,
   ) {}
 
   /** Si Telegram falla, el resto del sistema arranca y funciona igual. */
   onApplicationBootstrap() {
     if (!this.token) return this.log.log('Sin TELEGRAM_BOT_TOKEN: el bot está apagado');
     this.pedidos.alResolver((p) => void this.avisarResultado(p));
+    this.ventas.alSalir((v) => this.avisarSalida(v));
     void this.conectar(1);
   }
 
@@ -129,9 +134,12 @@ export class TelegramService implements OnApplicationBootstrap {
   private async alEscribir(chatId: string, texto: string) {
     const codigo = texto.match(/^\/start\s+([\w-]{12})$/)?.[1];
     if (codigo) return this.vincular(chatId, codigo);
-    if (!(await this.quien(chatId))) return this.decir(chatId, SIN_PERMISO);
+    const actual = await this.quien(chatId);
+    if (!actual) return this.decir(chatId, SIN_PERMISO);
     if (/^\/plantilla\b/i.test(texto)) return this.decir(chatId, PLANTILLA);
     if (!texto || texto.startsWith('/')) return this.decir(chatId, AYUDA);
+
+    if (/^\+?[\d\s().-]{5,20}$/.test(texto) && actual.chat.borrador) return this.ponerCelular(chatId, actual.chat, texto);
 
     const borrador = leerPedido(texto, await this.carta());
     if (!borrador) return this.decir(chatId, `No encontré la línea "Pedido:" en ese mensaje.\n\n${AYUDA}`);
@@ -139,6 +147,14 @@ export class TelegramService implements OnApplicationBootstrap {
     const id = uuid();
     await this.chats.update({ chatId }, { borradorId: id, borrador });
     return this.mostrar(chatId, id, borrador);
+  }
+
+  private async ponerCelular(chatId: string, chat: TelegramChat, texto: string) {
+    const celular = celularPeru(texto);
+    if (!celular) return this.decir(chatId, 'Ese número no parece un celular: debe tener 9 dígitos y empezar con 9. Escríbelo otra vez.');
+    const borrador = { ...chat.borrador!, telefono: celular };
+    const r = await this.chats.update({ chatId, borradorId: chat.borradorId! }, { borrador });
+    if (r.affected) await this.mostrar(chatId, chat.borradorId!, borrador);
   }
 
   private async vincular(chatId: string, codigo: string) {
@@ -164,6 +180,12 @@ export class TelegramService implements OnApplicationBootstrap {
     }
     if (accion === 'ok') return this.enviar(chatId, id, borrador, usuario);
 
+    if (accion === 'sc') {
+      const sin = { ...borrador, sinCelular: true };
+      await this.chats.update({ chatId, borradorId: id }, { borrador: sin });
+      return this.mostrar(chatId, id, sin);
+    }
+
     // op: elige una opción de la línea · qt: quita la línea
     const linea = borrador.lineas[Number(a)];
     if (!linea || linea.productId) return this.mostrar(chatId, id, borrador);
@@ -184,7 +206,7 @@ export class TelegramService implements OnApplicationBootstrap {
     return todos.filter((p) => p.control !== 'bebida_promo');
   }
 
-  /** Pregunta por la primera línea dudosa o, si todo está claro, pide confirmar. */
+  /** Pregunta por la primera línea dudosa, luego por el celular y, si todo está claro, pide confirmar. */
   private async mostrar(chatId: string, id: string, b: Borrador) {
     const porId = new Map((await this.carta()).map((p) => [p.id, p]));
     const i = b.lineas.findIndex((l) => !l.productId);
@@ -194,6 +216,12 @@ export class TelegramService implements OnApplicationBootstrap {
       const botones: Botones = opciones.map(({ p, n }) => [{ text: `${p!.nombre} (S/ ${p!.precio.toFixed(2)})`, callback_data: `op:${id}:${i}:${n}` }]);
       botones.push([{ text: '🗑 Quitar esta línea', callback_data: `qt:${id}:${i}` }]);
       return this.decir(chatId, opciones.length ? `¿Cuál es "${l.cantidad} ${l.texto}"?` : `"${l.texto}" no está en la carta. Quítalo o pega el mensaje corregido.`, botones);
+    }
+    if (b.direccion && !b.sinCelular && !celularPeru(b.telefono)) {
+      return this.decir(chatId, `${b.telefono ? `"${b.telefono}" no parece un celular.` : 'Falta el celular del cliente.'} Escríbelo aquí (9 dígitos): sirve para avisarle cuando salga su pedido.`, [
+        [{ text: 'Seguir sin celular', callback_data: `sc:${id}` }],
+        [{ text: '❌ Descartar', callback_data: `no:${id}` }],
+      ]);
     }
     const { total, filas } = this.sumar(b, porId);
     const bloques = [
@@ -253,6 +281,30 @@ export class TelegramService implements OnApplicationBootstrap {
       throw e;
     }
     await this.decir(chatId, `✅ Pedido de ${b.nombre || 'cliente'} enviado a caja. Te aviso cuando lo acepten.`);
+  }
+
+  /** El delivery salió: quien atiende al cliente recibe el mensaje listo para reenviárselo por WhatsApp. */
+  private async avisarSalida(v: Venta): Promise<boolean> {
+    if (v.origen !== 'whatsapp' || !this.bot) return false;
+    const usuarioId = await this.pedidos.autorDe(v.id);
+    const chats = usuarioId ? await this.chats.find({ where: { usuarioId } }) : [];
+    const celular = celularPeru(v.deliveryContacto);
+    const paraCliente = textoSalida(v);
+    let avisado = false;
+    for (const { chatId } of chats) {
+      try {
+        if (celular) {
+          await this.decir(chatId, `🛵 Salió del local el pedido de ${v.clienteNombre || 'cliente sin nombre'} (${v.numeroComprobante}).`, [[{ text: '💬 Avisar al cliente por WhatsApp', url: enlaceWhatsapp(celular, paraCliente) }]]);
+        } else {
+          await this.decir(chatId, `🛵 Salió del local el pedido de ${v.clienteNombre || 'cliente sin nombre'} (${v.numeroComprobante}). No tiene celular; copia este mensaje y envíaselo:`);
+          await this.decir(chatId, paraCliente);
+        }
+        avisado = true;
+      } catch (e) {
+        this.log.error((e as Error).message);
+      }
+    }
+    return avisado;
   }
 
   /** Cuenta a quien lo mandó qué pasó con su pedido de WhatsApp. */

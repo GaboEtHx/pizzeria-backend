@@ -12,6 +12,9 @@ import { ConfigService as PizzeriaConfigService } from '../config/config.service
 
 @Injectable()
 export class VentasService {
+  /** Avisa a quien atiende al cliente. Devuelve si alguien recibió el aviso. */
+  private avisarSalida: (v: Venta) => Promise<boolean> = async () => false;
+
   constructor(
     @InjectRepository(Venta) private repo: Repository<Venta>,
     @InjectRepository(Producto) private productos: Repository<Producto>,
@@ -19,6 +22,10 @@ export class VentasService {
     private pizzeriaConfig: PizzeriaConfigService,
     private jornadas: JornadasService,
   ) {}
+
+  alSalir(oyente: (v: Venta) => Promise<boolean>) {
+    this.avisarSalida = oyente;
+  }
 
   /** Ventas válidas. Las anuladas van aparte para que nunca sumen en caja ni en estadísticas. */
   all() {
@@ -110,6 +117,15 @@ export class VentasService {
       throw new BadRequestException(`Los pagos suman ${suma.toFixed(2)} y el total es ${total.toFixed(2)}`);
     }
     return pagos.map((p) => ({ metodo: p.metodo, monto: redondear(p.monto) }));
+  }
+
+  /** Marca que el delivery salió del local. Dos clics a la vez avisan una sola vez. */
+  async salio(id: string, usuario: string) {
+    const r = await this.repo.update({ id, delivery: true, anuladaAt: IsNull(), salioAt: IsNull() }, { salioAt: new Date(), salioPor: usuario });
+    if (!r.affected) throw new ConflictException('Ese pedido ya salió, se anuló o no es delivery');
+    this.realtime.broadcast('venta_actualizada', { id });
+    const venta = await this.repo.findOneOrFail({ where: { id } });
+    return { ok: true, avisado: await this.avisarSalida(venta).catch(() => false) };
   }
 
   async anular(id: string, motivo: string, usuario: string) {
